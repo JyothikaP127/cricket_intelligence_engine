@@ -1,7 +1,7 @@
 # Architecture
 
 Status: approved in Phase 1; backend foundation (Phase 2), Cricsheet ingestion (Phase 3) and the
-statistics engine (Phase 4) implemented (2026-10-16).
+statistics engine (Phase 4) and statistics API (Phase 5) implemented (2026-10-16).
 
 ## Overview
 
@@ -80,8 +80,9 @@ statistics engine (Phase 4) implemented (2026-10-16).
 │   │   ├── db/                 base.py (DeclarativeBase + naming convention), session.py
 │   │   ├── models/             people.py, match.py, delivery.py, import_run.py
 │   │   ├── schemas/            Pydantic response models (health, errors, meta)
-│   │   ├── api/                deps.py, health.py, v1/router.py (+ feature routers later)
-│   │   ├── services/           health.py, stats/ (statistics engine, see below)
+│   │   ├── api/                deps.py, health.py, v1/ (router, params, common, players,
+│   │   │                       compare, matches, meta)
+│   │   ├── services/           health.py, catalog.py (search/lookups), stats/ (engine)
 │   │   └── ingest/             Cricsheet pipeline (see "Data ingestion" below)
 │   └── tests/                  unit, API, ingest, PostgreSQL integration;
 │                               fixtures/cricsheet/ = small real Cricsheet extract
@@ -280,6 +281,36 @@ python -m pytest tests/test_stats_db.py              # real fixtures in the test
 python -m app.services.stats.reconcile               # all imported matches (read-only)
 ```
 
+## Statistics API (Phase 5)
+
+Endpoint reference: [api.md](api.md). Layers:
+
+```
+HTTP request
+  → strict_query_params (router dependency: unknown/repeated query parameters → 422)
+  → endpoint (app/api/v1/players.py, compare.py, matches.py)
+      params.py   validated shared filters (format enum, dates, IDs, pagination) → StatsFilter
+      common.py   coverage + attribution, filter echo, pagination, engine → response models
+  → services: StatsService (Phase 4 engine, unchanged rules) and catalog.py (search, profiles,
+    teams, venues, match search, coverage)
+  → PostgreSQL through one pooled read-only Connection per request (deps.get_db_connection)
+```
+
+- **No duplicated calculations.** Every statistic comes from `StatsService`; the API only
+  converts dataclasses to Pydantic models (`app/schemas/stats.py`). Tests compare API output with
+  direct engine calls.
+- **Comparison guarantee.** `/compare` builds one `StatsFilter` from one set of parameters and
+  `StatsService.compare` passes that same object to both players; per-player or repeated
+  parameters cannot be expressed (strict parameters) and mixed formats are impossible.
+- **Errors.** Engine `PlayerNotFound` / `MatchNotFound` map to 404, invalid filter combinations to
+  422, SQLAlchemy connection failures to 503 `database_unavailable`. All use the Phase 2 envelope
+  with request IDs and never include driver messages.
+- **Queries.** Match history loads deliveries only for the requested page; name, team, venue and
+  match-ID lookups are batched. Statement counts are bounded and independent of page size and
+  innings count (tested). Query plans were reviewed: search is a ~20 ms scan of the 26.5k-row
+  alias table, listing/lookups use existing indexes; **no new indexes or caching were needed**
+  (timings in api.md).
+
 ## Future features
 
 - **Authentication (Phase 7):** email + password (hashed with a modern
@@ -299,7 +330,7 @@ python -m app.services.stats.reconcile               # all imported matches (rea
 | 2 | Backend foundation: FastAPI app, config, `/health` + `/health/ready`, SQLAlchemy, Alembic, pytest, Ruff ✅ |
 | 3 | Cricsheet ingestion: downloader, schema (migration 0002), parser, validator, loader, CLI, data-quality report, 2023+ import ✅ |
 | 4 | Statistics engine: batting, bowling, fielding, scorecards, splits, form, head-to-head, reconciliation ✅ |
-| 5 | API: search, profile, compare, recent form, head-to-head, splits |
+| 5 | Statistics API: search, profiles, stats, history, form, splits, shared-filter comparison, matchups, matches ✅ |
 | 6 | Frontend: search, profile, comparison, charts |
 | 7 | Accounts, favorites, saved comparisons |
 | 8 | Production deployment and production-sized import |

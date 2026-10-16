@@ -119,6 +119,29 @@ class MatchSummary(Serializable):
     source: str = ATTRIBUTION
 
 
+@dataclass(slots=True)
+class ComparisonSide(Serializable):
+    player_id: str
+    name: str
+    matches: int  # appearances matching the shared filters
+    batting_innings: int
+    bowling_innings: int
+    first_match_date: date | None
+    last_match_date: date | None
+    batting: BattingSummary
+    bowling: BowlingSummary
+    fielding: FieldingRecord | None  # None when a phase filter is applied (not phase-specific)
+    team_record: TeamRecord
+
+
+@dataclass(slots=True)
+class Comparison(Serializable):
+    filter: dict[str, Any]
+    phase: str | None
+    sides: list[ComparisonSide]
+    source: str = ATTRIBUTION
+
+
 class StatsService:
     def __init__(self, conn: Connection) -> None:
         self.conn = conn
@@ -266,6 +289,92 @@ class StatsService:
         self._person_name(bowler_id)
         return matchup(
             repo.matchup_balls(self.conn, batter_id, bowler_id, flt), batter_id, bowler_id
+        )
+
+    def match_history(
+        self,
+        player_id: str,
+        flt: StatsFilter,
+        *,
+        limit: int,
+        offset: int,
+        newest_first: bool = True,
+    ) -> tuple[list[MatchPerformance], int]:
+        """One page of the player's matches with their performances; total count of matches.
+
+        Deliveries are loaded only for the matches on the requested page.
+        """
+        self._person_name(player_id)
+        apps = repo.appearances(self.conn, player_id, flt)
+        total = len(apps)
+        ordered = apps[::-1] if newest_first else apps
+        window = ordered[offset : offset + limit]
+        if not window:
+            return [], total
+        balls = repo.player_balls(self.conn, player_id, flt, [a.match_id for a in window])
+        batting = batting_innings(balls, {player_id})
+        bowling = bowling_innings(balls, {player_id})
+        if flt.opponent_id is not None:
+            batting = [b for b in batting if b.innings.bowling_team_id == flt.opponent_id]
+            bowling = [b for b in bowling if b.innings.batting_team_id == flt.opponent_id]
+        by_id = {p.match_id: p for p in recent_form(window, batting, bowling, len(window))}
+        return [by_id[a.match_id] for a in window], total
+
+    def compare(
+        self, player_ids: tuple[str, str], flt: StatsFilter, phase: str | None = None
+    ) -> Comparison:
+        """Compare two players under ONE shared filter object (identical format, dates,
+        opponent, venue, innings and phase for both)."""
+        if flt.combine_formats:
+            raise ValueError("comparisons require a single format")
+        if phase is not None and flt.format == MatchFormat.TEST:
+            raise ValueError("phase comparisons are only defined for ODI and T20I")
+        if player_ids[0] == player_ids[1]:
+            raise ValueError("choose two different players to compare")
+        for pid in player_ids:  # 404 before any statistics work
+            self._person_name(pid)
+        return Comparison(
+            flt.describe(), phase, [self._comparison_side(p, flt, phase) for p in player_ids]
+        )
+
+    def _comparison_side(
+        self, player_id: str, flt: StatsFilter, phase: str | None
+    ) -> ComparisonSide:
+        if phase is None:
+            stats = self.player_stats(player_id, flt)
+            name, matches, first, last = (
+                stats.name,
+                stats.matches,
+                stats.first_match_date,
+                stats.last_match_date,
+            )
+            batting, bowling, fielding, record = (
+                stats.batting,
+                stats.bowling,
+                stats.fielding,
+                stats.team_record,
+            )
+        else:
+            # One delivery load for the phase split; appearances give matches and team results.
+            name = self._person_name(player_id)
+            apps = repo.appearances(self.conn, player_id, flt)
+            row = next(r for r in self.splits(player_id, flt, "phase").rows if r.key == phase)
+            matches = len(apps)
+            first = apps[0].start_date if apps else None
+            last = apps[-1].start_date if apps else None
+            batting, bowling, fielding, record = row.batting, row.bowling, None, team_record(apps)
+        return ComparisonSide(
+            player_id=player_id,
+            name=name,
+            matches=matches,
+            batting_innings=batting.innings,
+            bowling_innings=bowling.innings,
+            first_match_date=first,
+            last_match_date=last,
+            batting=batting,
+            bowling=bowling,
+            fielding=fielding,
+            team_record=record,
         )
 
     # --- matches -----------------------------------------------------------------------------

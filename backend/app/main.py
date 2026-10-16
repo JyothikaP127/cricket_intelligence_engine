@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.api import health
+from app.api.v1.common import register_stats_error_handlers
 from app.api.v1.router import API_V1_PREFIX
 from app.api.v1.router import router as api_v1_router
 from app.core.config import Settings, get_settings
@@ -31,6 +32,21 @@ Statistics are calculated from [Cricsheet](https://cricsheet.org) ball-by-ball d
 OPENAPI_TAGS = [
     {"name": "health", "description": "Liveness and readiness probes."},
     {"name": "meta", "description": "API information."},
+    {
+        "name": "players",
+        "description": "Player search, profiles, statistics, history, form, "
+        "splits. Statistics cover imported Cricsheet matches only (not complete careers).",
+    },
+    {
+        "name": "comparison",
+        "description": "Two-player comparison under one shared set of "
+        "filters, and batter-v-bowler matchups.",
+    },
+    {
+        "name": "matches",
+        "description": "Match search, details and scorecards; team and venue "
+        "IDs for filters; dataset coverage.",
+    },
 ]
 
 
@@ -72,6 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         expose_headers=[REQUEST_ID_HEADER],
     )
     register_exception_handlers(app)
+    register_stats_error_handlers(app)
 
     app.include_router(health.router)
     app.include_router(api_v1_router, prefix=API_V1_PREFIX)

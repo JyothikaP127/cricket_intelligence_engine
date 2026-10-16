@@ -6,9 +6,9 @@ head-to-head analysis, match exploration, favorites, and an AI assistant.
 Initial formats: men's international **Test**, **ODI** and **T20I**, kept
 separate throughout the application.
 
-> **Status:** Phase 4 — statistics engine (batting, bowling, fielding, scorecards,
-> splits, recent form, head-to-head) on the imported Cricsheet data, with reconciliation
-> checks. No public API endpoints or frontend yet. See the
+> **Status:** Phase 5 — public read-only statistics API (`/api/v1`): player search,
+> profiles, statistics, match history, recent form, splits, shared-filter comparisons,
+> batter-v-bowler matchups, match search and scorecards. No frontend yet. See the
 > [phased plan](docs/architecture.md#phased-plan).
 
 ## Requirements
@@ -29,6 +29,7 @@ Alembic · PostgreSQL · pytest
 | [docs/architecture.md](docs/architecture.md) | System design, decisions, repository layout, phased plan |
 | [docs/data-sources.md](docs/data-sources.md) | Cricsheet datasets, licence, schema map, coverage limits, import strategy |
 | [docs/statistics-definitions.md](docs/statistics-definitions.md) | How every statistic is calculated |
+| [docs/api.md](docs/api.md) | Every API endpoint, parameters, responses, errors, examples |
 | [docs/deployment.md](docs/deployment.md) | Hosting plan (Vercel/Cloudflare Pages, Render, Neon), env vars |
 | [docs/transcript-workflow.md](docs/transcript-workflow.md) | Required transcript export and HTML conversion process |
 
@@ -224,6 +225,36 @@ python -m app.services.stats.reconcile --format T20I
 `reconcile` is read-only. *Internal* checks (totals, wickets, batting/bowling identities, balls)
 must report 0 failures; *source* checks list matches where Cricsheet's own target or margin
 disagrees with its ball-by-ball records (reported, never altered).
+
+## Statistics API
+
+All endpoints are read-only `GET`s under `/api/v1`; the full reference with examples is
+[docs/api.md](docs/api.md), and interactive docs are at <http://localhost:8000/docs> when the API
+runs locally.
+
+| Endpoint | Purpose |
+|---|---|
+| `/players?q=` | Search by name, alias ("Virat Kohli"), Cricsheet ID or Cricinfo ID |
+| `/players/{id}` | Profile: aliases, identifiers, formats played |
+| `/players/{id}/stats` | Batting/bowling/fielding per format (`format`, `from`, `to`, `opponent`, `venue`, `innings`) |
+| `/players/{id}/matches` | Paged match history (`order=newest_first\|oldest_first`) |
+| `/players/{id}/form` | Last N matches in a format, oldest first |
+| `/players/{id}/splits/{by}` | `opponent`, `venue`, `innings`, `year`, `phase` |
+| `/compare?player_a=&player_b=&format=` | Two players under ONE shared set of filters |
+| `/matchups?batter=&bowler=&format=` | Batter v bowler |
+| `/matches`, `/matches/{id}` | Match search (format, dates, team, venue, season) and scorecards |
+| `/teams`, `/venues`, `/coverage` | IDs for filters; dataset coverage and attribution |
+
+```bash
+curl "http://localhost:8000/api/v1/players?q=virat%20kohli"
+curl "http://localhost:8000/api/v1/players/ba607b88/stats?format=odi&from=2023-01-01"
+curl "http://localhost:8000/api/v1/compare?player_a=ba607b88&player_b=a343262c&format=odi"
+curl "http://localhost:8000/api/v1/matches/1384429"
+```
+
+Statistics reflect the imported Cricsheet matches (locally from 2023-01-01) and are not complete
+career records; responses include `coverage` and `source` (Cricsheet, ODC-BY 1.0). Unavailable
+rates are `null`. Unknown or repeated query parameters return 422.
 
 ## Data and attribution
 Ball-by-ball data from [Cricsheet](https://cricsheet.org), licensed under the

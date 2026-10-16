@@ -15,6 +15,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.request_id import REQUEST_ID_HEADER
@@ -97,8 +98,26 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     )
 
 
+async def database_unavailable_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Connection-level database failures: 503 with no driver details (logged server-side)."""
+    logger.warning(
+        "Database unavailable (request_id=%s): %s", _request_id(request), type(exc).__name__
+    )
+    return error_response(
+        request, 503, "database_unavailable", "The database is temporarily unavailable."
+    )
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ApiError, api_error_handler)
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
+    app.add_exception_handler(OperationalError, database_unavailable_handler)
+    app.add_exception_handler(DBAPIError, _dbapi_error_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)
+
+
+async def _dbapi_error_handler(request: Request, exc: DBAPIError) -> JSONResponse:
+    if exc.connection_invalidated:
+        return await database_unavailable_handler(request, exc)
+    return await unhandled_exception_handler(request, exc)

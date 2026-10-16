@@ -293,9 +293,18 @@ def _innings_infos(conn: Connection, innings_ids: Iterable[int]) -> dict[int, In
     }
 
 
-def player_balls(conn: Connection, person_id: str, flt: StatsFilter) -> list[Ball]:
-    """Every delivery needed for the player's batting, bowling and fielding within ``flt``."""
-    scope = _innings_scope(flt).scalar_subquery()
+def player_balls(
+    conn: Connection, person_id: str, flt: StatsFilter, match_ids: Sequence[int] | None = None
+) -> list[Ball]:
+    """Every delivery needed for the player's batting, bowling and fielding within ``flt``
+    (optionally only in ``match_ids``, e.g. one page of match history)."""
+    scope_stmt = _innings_scope(flt)
+    if match_ids is not None:
+        scope_stmt = scope_stmt.where(
+            Innings.match_id
+            == any_(bindparam("scope_mids", list(match_ids), type_=ARRAY(BigInteger)))
+        )
+    scope = scope_stmt.scalar_subquery()
     in_scope = Delivery.innings_id.in_(scope)
     bowled = aliased(Delivery)
     ids = union(
@@ -367,3 +376,12 @@ def match_squads(conn: Connection, match_ids: Sequence[int]) -> dict[tuple[int, 
     ):
         squads[(r.match_id, r.team_id)].append(r.person_id)
     return squads
+
+
+def source_match_ids(conn: Connection, match_ids: Sequence[int]) -> dict[int, str]:
+    if not match_ids:
+        return {}
+    ids = bindparam("mids", list(match_ids), type_=ARRAY(BigInteger))
+    return dict(
+        conn.execute(select(Match.id, Match.source_match_id).where(Match.id == any_(ids))).all()
+    )
