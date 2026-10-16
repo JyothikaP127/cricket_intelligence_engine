@@ -1,0 +1,59 @@
+[project]
+name = "cricket-intelligence-backend"
+version = "0.1.0"
+description = "FastAPI backend for Cricket Intelligence"
+requires-python = ">=3.11,<3.12"
+# Direct dependencies (compatible ranges). Exact, reproducible versions of
+# these and all transitive dependencies are pinned in requirements*.txt.
+dependencies = [
+    "fastapi>=0.143,<0.144",
+    "uvicorn>=0.54,<0.55",
+    "sqlalchemy>=2.1,<2.2",
+    "alembic>=1.20,<1.21",
+    "psycopg[binary]>=3.3,<3.4",
+    "pydantic-settings>=2.16,<2.17",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.1,<9.2",
+    "httpx2>=2.13,<2.14",  # used by Starlette's TestClient
+    "ruff>=0.17,<0.18",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+markers = [
+    "db: requires a PostgreSQL test database (TEST_DATABASE_URL)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade
+    "SIM", # flake8-simplify
+    "S",   # flake8-bandit (security)
+    "RUF", # ruff-specific
+]
+
+[tool.ruff.lint.isort]
+# backend/alembic/ (migration scripts) would otherwise make Ruff treat the library as first-party.
+known-third-party = ["alembic"]
+
+[tool.ruff.lint.per-file-ignores]
+# assert is the pytest idiom; tests use fake credentials on purpose.
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.ruff.format]
+quote-style = "double"

@@ -61,22 +61,104 @@ Status: **approved in Phase 1** (2026-10-16).
 6. **Idempotent import** keyed by Cricsheet match ID with `revision` tracking,
    so updated files from Cricsheet replace older versions.
 
-## Planned repository layout
+## Repository layout
 
 ```
 /
 ├── README.md, CLAUDE.md, .gitignore, .gitattributes, .env.example
 ├── docs/          architecture, data sources, statistics, deployment, transcripts
-├── backend/       (Phase 2)
-│   ├── pyproject.toml, alembic.ini, alembic/
-│   ├── app/       main.py, core/, db/, models/, schemas/, api/routers/, services/stats/
-│   ├── ingest/    download.py, parse.py, load.py, cli.py
-│   └── tests/     unit, API, fixtures/ (small real Cricsheet files)
+├── backend/
+│   ├── pyproject.toml          project metadata, dependency ranges, pytest + Ruff config
+│   ├── requirements.txt        pinned runtime dependencies (used in production)
+│   ├── requirements-dev.txt    pinned test/tooling dependencies
+│   ├── alembic.ini, alembic/   migrations (versions/0001_create_import_runs.py)
+│   ├── app/
+│   │   ├── main.py             create_app() factory, middleware, routers, lifespan
+│   │   ├── core/               config.py, errors.py, request_id.py, logging.py
+│   │   ├── db/                 base.py (DeclarativeBase + naming convention), session.py
+│   │   ├── models/             ORM models (import_run.py)
+│   │   ├── schemas/            Pydantic response models (health, errors, meta)
+│   │   ├── api/                deps.py, health.py, v1/router.py (+ feature routers later)
+│   │   └── services/           health.py (+ stats/ in Phase 4)
+│   ├── ingest/                 (Phase 3) download, parse, load, CLI
+│   └── tests/                  config, health, API, PostgreSQL integration
 ├── frontend/      (Phase 6) Vite app
 ├── data/raw/      local downloads (gitignored)
 ├── data/processed/ local intermediates (gitignored)
 └── transcripts/   exported conversation transcripts and HTML pages
 ```
+
+## Backend foundation (Phase 2)
+
+### Request flow
+
+```
+request → CORSMiddleware → RequestIDMiddleware → router → dependency (settings / engine /
+session) → service → response (X-Request-ID header on every response)
+```
+
+- **App factory.** `create_app(settings)` builds the app; Uvicorn runs it with
+  `app.main:create_app --factory`. Tests create isolated apps with their own
+  `Settings`, so nothing reads the developer's `.env` during tests.
+- **Configuration.** `app/core/config.py` (pydantic-settings) reads environment
+  variables, then the repo-root `.env`. `DATABASE_URL` is a `SecretStr`;
+  `database_url_safe` masks the password for logs. Validation errors never
+  echo submitted values. Production requires `DATABASE_URL` and explicit CORS
+  origins, and disables `/docs` by default.
+- **Database.** One SQLAlchemy engine per app, created in the lifespan
+  (no connection until first use, so the API starts even if the database is
+  down). `pool_pre_ping` and a connect timeout keep failures fast. Route code
+  gets a session through the `DbSession` dependency (`app/api/deps.py`),
+  which returns 503 `database_not_configured` if no database is set.
+- **Migrations.** Alembic reads `DATABASE_URL` via `Settings` (never from
+  `alembic.ini`). A fixed naming convention gives every constraint a
+  deterministic name. Revisions use explicit sequential IDs (`0001`, `0002`, …).
+  The only table so far is `import_runs` (bookkeeping for the Phase 3
+  importer); the cricket schema is added in Phase 3.
+
+### Endpoints
+
+| Method & path | Purpose | Status codes |
+|---|---|---|
+| `GET /health` | Liveness: process is up; never touches the database | 200 |
+| `GET /health/ready` | Readiness: runs `SELECT 1` | 200 ready, 503 `unavailable` / `not_configured` |
+| `GET /api/v1` | API name, version, docs link | 200 |
+| `GET /docs`, `/redoc`, `/openapi.json` | Interactive docs / schema (not in production by default) | 200 |
+
+Health endpoints sit outside `/api/v1` so hosting health checks (Render)
+don't change when the API version does. Responses carry `Cache-Control: no-store`.
+
+### Error format
+
+All errors (404, 405, 422, application errors, unexpected 500s) use one
+envelope:
+
+```json
+{"error": {"code": "not_found", "message": "Not Found", "request_id": "…", "details": […]}}
+```
+
+- `ApiError(status, code, message)` raises an expected error with a stable
+  machine-readable `code` (e.g. `player_not_found` in later phases).
+- Validation errors list `loc`, `msg` and `type` only; the submitted input is
+  not echoed back.
+- Unexpected exceptions return a generic 500 message; the details go to the
+  server log with the request ID, never to the client.
+- Readiness failures log the driver error server-side; the response only says
+  `unavailable` (no host names, users or passwords).
+
+### Testing strategy
+
+- Unit and API tests use `TestClient` with isolated `Settings` and
+  `app.dependency_overrides` (e.g. a failing engine). They need no database.
+- Database failure handling is tested two ways: a real connection attempt to
+  a closed port, and an injected driver error carrying a fake password that
+  must not appear in the response.
+- PostgreSQL integration tests (`-m db`) run migrations down and up on
+  `TEST_DATABASE_URL`, check that the models match the migrations
+  (autogenerate diff is empty), check constraints/defaults, and hit
+  `/health/ready` against the real database. They are skipped, with a stated
+  reason, when `TEST_DATABASE_URL` is unset, and refuse databases not named
+  `*_test`.
 
 ## Future features
 
@@ -94,7 +176,7 @@ Status: **approved in Phase 1** (2026-10-16).
 | Phase | Scope |
 |---|---|
 | 1 | Foundation: Git, docs, `.gitignore`, `.env.example`, data plan ✅ |
-| 2 | Backend skeleton: FastAPI app, config, `/health`, SQLAlchemy models, Alembic, pytest |
+| 2 | Backend foundation: FastAPI app, config, `/health` + `/health/ready`, SQLAlchemy, Alembic, pytest, Ruff ✅ |
 | 3 | Importer, real-file fixtures, import 2023+ subset, data-quality report |
 | 4 | Statistics engine (batting, bowling, fielding per format) with tests |
 | 5 | API: search, profile, compare, recent form, head-to-head, splits |

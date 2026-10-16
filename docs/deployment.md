@@ -48,9 +48,13 @@ provider's dashboard, never committed.
 1. Create the Neon project; run Alembic migrations against it.
 2. Run the importer from a local machine against Neon (keeps the free
    backend instance from doing heavy work).
-3. Create the Render web service from `backend/` (build: install
-   dependencies; start: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`;
-   health check: `/health`).
+3. Create the Render web service from `backend/` (root directory `backend`;
+   build: `pip install -r requirements.txt`; migrations:
+   `python -m alembic upgrade head` as a pre-deploy command if the plan
+   offers one, otherwise run it locally against Neon before deploying; start:
+   `python -m uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT --proxy-headers`;
+   health check path: `/health/ready`, so traffic is only routed once the
+   database is reachable). Set `APP_ENV=production`.
 4. Create the Vercel/Cloudflare project from `frontend/` with
    `VITE_API_BASE_URL` set.
 5. Restrict CORS to the frontend origin; verify HTTPS end to end.
