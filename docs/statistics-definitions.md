@@ -1,6 +1,6 @@
 # Statistics Definitions
 
-Status: **draft** (Phase 1). Each definition below will be implemented in
+Status: **draft** (Phase 1; data availability updated in Phase 3). Each definition below will be implemented in
 `backend/app/services/stats/` with unit tests built from real Cricsheet
 deliveries. Changes to a definition must update this file and its tests.
 
@@ -15,6 +15,13 @@ deliveries. Changes to a definition must update this file and its tests.
   "—" or "not available".
 - **Super overs are excluded** from batting and bowling records (they are
   stored, and can be shown separately).
+- **Data available (Phase 3).** Every delivery is stored with batter, bowler,
+  non-striker, `runs_batter`, `runs_extras`, `runs_total`, the extras breakdown
+  (`wides`, `noballs`, `byes`, `legbyes`, `penalty`), wickets (kind, player out,
+  fielders) and its innings' `is_super_over` flag, in source order. Extras
+  columns are genuine zeros when the type did not occur (the importer checks
+  they sum to `runs_extras`); every other optional value is NULL when the source
+  does not supply it. See [data-sources.md §5](data-sources.md#5-missing-data-versus-zero).
 
 ## 1. Player identity
 
@@ -42,7 +49,7 @@ deliveries. Changes to a definition must update this file and its tests.
 |---|---|
 | Runs | Sum of `runs.batter` on deliveries the player faced |
 | Balls faced | Deliveries faced **excluding wides**; no-balls count as balls faced |
-| Dismissals | Wickets where `player_out` is the player, **excluding `retired hurt`** (counts as not out). `retired out` **is** a dismissal |
+| Dismissals | Wickets where `player_out` is the player, **excluding `retired hurt` and `retired not out`** (both count as not out). `retired out` **is** a dismissal. (`retired out` and `retired not out` occur in the data but are not in Cricsheet's documented list; confirm in Phase 4.) |
 | Not outs | Batting innings − dismissals |
 | Average | Runs ÷ dismissals; `null` when dismissals = 0 |
 | Strike rate | 100 × runs ÷ balls faced; `null` when balls = 0 |

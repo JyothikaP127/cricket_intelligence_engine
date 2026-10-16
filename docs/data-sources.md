@@ -1,8 +1,7 @@
 # Data Sources, Coverage and Licensing
 
-Status: **approved in Phase 1** (2026-10-16). Figures were checked against
-the Cricsheet website and a sample of 49 real match files on that date; they
-change as Cricsheet adds matches.
+Status: **implemented in Phase 3** (2026-10-16). Facts below were verified against the Cricsheet
+website and the downloaded files on that date; counts change as Cricsheet adds matches.
 
 ## 1. Source: Cricsheet
 
@@ -10,135 +9,190 @@ change as Cricsheet adds matches.
 - JSON format: <https://cricsheet.org/format/json/>
 - People/venue register: <https://cricsheet.org/register/>
 - Licensing: <https://cricsheet.org/licensing/>
+- Withheld matches: <https://cricsheet.org/article/explanation-for-withholding-of-afghanistani-matches>
 
-Cricsheet provides free ball-by-ball data for international and major
-domestic cricket in JSON (and YAML/CSV/XML).
+### Files used
 
-### Datasets in scope
-
-| Format | Archive | Men's matches* | Zipped size* |
+| Purpose | URL | Matches / rows (2026-10-16) | Size |
 |---|---|---|---|
-| Test | `downloads/tests_male_json.zip` | 896 | 16.1 MB |
-| ODI | `downloads/odis_male_json.zip` | 2,596 | 16.8 MB |
-| T20 International | `downloads/t20s_male_json.zip` | 3,627 | 13.8 MB |
-| People register | `register/people.csv` | 18,651 people | 1.2 MB |
-| Name variants | `register/names.csv` | 8,818 variants | 0.16 MB |
+| Men's Tests | `https://cricsheet.org/downloads/tests_male_json.zip` | 896 | 16.9 MB |
+| Men's ODIs | `https://cricsheet.org/downloads/odis_male_json.zip` | 2,596 | 17.6 MB |
+| Men's T20Is | `https://cricsheet.org/downloads/t20s_male_json.zip` | 3,627 | 14.5 MB |
+| People register | `https://cricsheet.org/register/people.csv` | 18,651 people | 1.2 MB |
+| Name variants | `https://cricsheet.org/register/names.csv` | 7,551 variants | 0.16 MB |
 
-\* As of 2026-10-16.
+Each archive contains one `<match id>.json` per match plus `README.txt` (an index line per match:
+start date, team type, match type, gender, ID, teams; and the number of withheld matches) and
+`LICENSE.txt` (the ODC-BY licence text). Cricsheet publishes **one archive per format covering all
+years** — there are no per-year archives — so the whole archive is downloaded and the date range
+is applied when validating/importing.
 
-Out of scope for now: women's matches, non-official T20 internationals
-(`it20s_male_json.zip`), and all domestic/franchise (club) cricket.
-
-Incremental updates: `downloads/recently_added_7_male_json.zip` (all men's
-match types, so the importer must filter it).
+Out of scope: women's matches, non-official T20 internationals (`it20s_male_json.zip`), and all
+domestic/franchise (club) cricket.
 
 ## 2. Licence and attribution
 
-- Match data and registers: **Open Data Commons Attribution License 1.0
-  (ODC-BY)** — <http://opendatacommons.org/licenses/by/1.0/>.
-- Public use **must attribute Cricsheet**. Redistributed data must state the
-  licence and keep the original notices.
-- The XML data alone is CC BY 4.0 (not used by this project).
+- Match data and both registers: **Open Data Commons Attribution License 1.0 (ODC-BY)** —
+  <http://opendatacommons.org/licenses/by/1.0/>. (Only Cricsheet's XML data is CC BY 4.0; it is
+  not used.)
+- ODC-BY requires that **any public use of the data, or works produced from it, attributes
+  Cricsheet**, that the licence is made clear, and that notices on the original data are kept.
 
-Our obligations:
-1. Site footer and README credit: "Ball-by-ball data from
-   [Cricsheet](https://cricsheet.org), licensed under ODC-BY 1.0."
-2. Do not commit the raw archives to Git (size, not licence, is the reason;
-   they are gitignored under `data/raw/`).
-3. Small real match files used as test fixtures keep their `meta` block intact.
+How this project complies:
+1. The attribution text lives in one place, `backend/app/ingest/sources.py` (`ATTRIBUTION`), and
+   is returned by `GET /api/v1` as `data_source` so the website can display it (footer, about
+   page) together with the licence link. The CLI prints it after every import and every
+   data-quality report includes it.
+2. README credit: "Ball-by-ball data from Cricsheet (https://cricsheet.org), licensed under the
+   Open Data Commons Attribution License 1.0."
+3. Raw archives are not committed (size; they are gitignored under `data/raw/`). The small test
+   extract in `backend/tests/fixtures/cricsheet/` keeps Cricsheet's `LICENSE.txt` unchanged and a
+   README describing exactly what was extracted and how it was changed (whitespace only).
 
-## 3. Format identification (important)
+## 3. Format identification
 
-The format is determined by `info.match_type` **together with**
-`info.team_type` and `info.gender`:
+The format comes from `info.match_type` **together with** `info.team_type` and `info.gender`
+(`backend/app/ingest/formats.py`):
 
 | Our format | Rule |
 |---|---|
-| Test | `match_type == "Test"` and `team_type == "international"` and `gender == "male"` |
-| ODI | `match_type == "ODI"` and `team_type == "international"` and `gender == "male"` |
-| T20I | `match_type == "T20"` and `team_type == "international"` and `gender == "male"` |
+| `TEST` | `match_type == "Test"`, `team_type == "international"`, `gender == "male"` |
+| `ODI` | `match_type == "ODI"`, `team_type == "international"`, `gender == "male"` |
+| `T20I` | `match_type == "T20"`, `team_type == "international"`, `gender == "male"` |
 
-- Official T20 internationals use `match_type: "T20"`, **not** `"IT20"`.
-  `IT20` marks *non-official* international T20s and is excluded.
-- Domestic T20 matches also use `"T20"` but have `team_type: "club"`; they
-  are excluded and must never be merged into T20I statistics.
-- `ODM` / `MDM` (club one-day / multi-day) are excluded.
+- Official T20 internationals use `match_type: "T20"`, **not** `"IT20"`; `IT20` marks
+  non-official internationals and is excluded. Club T20 matches also say `"T20"` but have
+  `team_type: "club"` and are excluded. Women's matches are excluded.
+- All 7,119 matches in the three archives satisfy these rules (verified 2026-10-16); the importer
+  still classifies every match from its own JSON and reports exclusions.
 
-Verified on the 49-file sample: 35 × (`T20`, international), 7 × `ODI`,
-1 × `Test`, 3 × `ODM` club, 3 × `MDM` club.
+## 4. JSON schema as found in the data
 
-## 4. JSON schema map (data_version 1.3.0)
+Two data versions are present: `1.2.0` (7,027 files) and `1.3.0` (92 files; adds venue IDs in
+`info.registry.venues`). Observations from profiling all 7,119 files that differ from, or are not
+spelled out in, the published format description:
 
-Top level: `meta` (`data_version`, `created`, `revision`), `info`, `innings[]`.
-The Cricsheet match ID is the file name (e.g. `1529231.json`).
+| Observation | Handling |
+|---|---|
+| Venue IDs exist only in 1.3.0 files | `venues` keyed by (name, city); `cricsheet_id` stored when present |
+| Dismissal kinds `retired out` (23) and `retired not out` (7) are not in the documented list | Stored as given; flagged `undocumented_wicket_kind` |
+| Fielders `{"substitute": true}` with no name (15) | Stored with `person_id` NULL, `is_substitute` true |
+| `event.group` is a string or an integer | Stored as text |
+| `miscounted_overs[...].balls` is a string or an integer; keys are 0-based over numbers | Stored verbatim (JSONB); used to excuse 5/7-ball overs |
+| `review.type` and `review.umpires_call` present on some reviews; `umpire` sometimes absent | Optional columns |
+| `actual_delivery` (e.g. `"2.3"`) on every delivery; a no-ball and the following legal ball share the label | Stored as `ball_label`; ordering uses source position |
+| `runs.non_boundary` only ever appears as `true` | NULL when absent |
+| Two wickets on one delivery (8), e.g. a caught plus a `timed out` | All wickets stored in order; flagged |
+| No unmapped names; no registry IDs missing from `people.csv` | Still validated on every import |
+| README index start dates match `info.dates[0]` for all matches | Used to skip out-of-range files; JSON date re-checked |
 
-| Need | Source fields | Notes |
-|---|---|---|
-| Match date(s) | `info.dates[]` | Always an array; Tests span several days |
-| Format | `info.match_type`, `team_type`, `gender` | See §3 |
-| Format sequence | `info.match_type_number` | Optional (e.g. T20I #4180) |
-| Series/event | `info.event{name, match_number, group, stage}` | Optional |
-| Season | `info.season` | `"2024"` or `"2023/24"` |
-| Overs limit | `info.overs`, `info.balls_per_over` | `overs` absent for Tests |
-| Teams | `info.teams[]` | Exactly two names |
-| Squads/XIs | `info.players{team: [names]}` | Names, resolved via registry |
-| Player IDs | `info.registry.people{name: id}` | 8-hex stable ID — our primary key |
-| Venue | `info.venue`, `info.city`, `info.registry.venues` | Venue IDs since 1.3.0; city optional |
-| Toss | `info.toss{winner, decision, uncontested?}` | |
-| Result | `info.outcome{winner, by{runs/wickets/innings}, result, method, eliminator, bowl_out}` | `result` ∈ draw / tie / no result; `method` e.g. D/L |
-| Player of match | `info.player_of_match[]` | Optional |
-| Innings | `innings[].team`, `declared`, `forfeited`, `super_over`, `target{runs, overs}`, `penalty_runs{pre, post}`, `powerplays[]`, `absent_hurt[]` | `overs` absent if forfeited |
-| Delivery | `overs[].over` (0-based), `deliveries[]` | |
-| Batter / bowler | `batter`, `bowler`, `non_striker` | Names (resolve with registry) |
-| Runs | `runs{batter, extras, total, non_boundary?}` | `non_boundary` marks e.g. 4 all-run |
-| Extras | `extras{wides, noballs, byes, legbyes, penalty}` | Only types that occurred appear |
-| Wickets | `wickets[]{kind, player_out, fielders[{name}]}` | Can be >1 per ball; player_out may be the non-striker |
-| Substitutes | `replacements{match[], role[]}` | Concussion subs, etc. |
-| DRS | `review{by, batter, decision, umpire, umpires_call}` | Optional |
+Field mapping (source → table.column):
 
-Documented wicket kinds: bowled, caught, caught and bowled, lbw, stumped,
-run out, retired hurt, hit wicket, obstructing the field, hit the ball twice,
-handled the ball, timed out. **The sample also contains `retired out`, which
-is not in the documented list** — the parser must accept unknown kinds and
-report them rather than fail or drop them.
+| Source | Stored in |
+|---|---|
+| file name | `matches.source_match_id` |
+| `meta.data_version`, `created`, `revision` | `matches.data_version`, `source_created`, `source_revision` (+ `content_sha256`) |
+| `info.match_type`, `gender`, `team_type`, `match_type_number` | `matches.*` (+ derived `format`) |
+| `info.dates[]`, `season` | `matches.dates`, `start_date`, `end_date`, `season` |
+| `info.event{name, sub_name, match_number, group, stage}` | `matches.event_*` |
+| `info.venue`, `city`, `registry.venues` | `matches.venue_name`, `city`, `venue_id` → `venues` |
+| `info.teams[]` | `matches.team1_id`, `team2_id` → `teams` |
+| `info.toss{winner, decision, uncontested}` | `matches.toss_*` |
+| `info.outcome{winner, by{runs,wickets,innings}, result, method, eliminator, bowl_out}` | `matches.outcome_*` |
+| `info.players{team: [...]}` | `match_players` (squad order kept) |
+| `info.officials{...}` | `match_officials` (role, position, person) |
+| `info.player_of_match[]` | `match_awards` |
+| `info.registry.people` | `people` (+ `person_aliases` source `match`) |
+| `info.missing`, `supersubs`, `bowl_out` | `matches.source_missing`, `source_extra` (JSONB, verbatim) |
+| `innings[]` | `innings` (`innings_number` = position, `is_super_over`, `declared`, `forfeited`, `target_*`, `penalty_runs_*`, `miscounted_overs`) |
+| `innings[].powerplays`, `absent_hurt` | `innings_powerplays`, `innings_absent_hurt` |
+| `overs[].deliveries[]` | `deliveries` (`sequence`, `over_number`, `ball_in_over`, `ball_label`, batter/bowler/non-striker IDs, `runs_*`, extras columns) |
+| `wickets[]`, `fielders[]` | `wickets`, `wicket_fielders` |
+| `review`, `replacements` | `delivery_reviews`, `delivery_replacements` |
+| `people.csv` | `people` (`name`, `unique_name`), `person_identifiers` (`key_*` columns), `person_aliases` |
+| `names.csv` | `person_aliases` (source `names_csv`) |
 
-## 5. Coverage and limitations
+## 5. Missing data versus zero
 
-1. **Start date.** Men's data begins around **2001**. Careers that began
-   earlier are partially covered, so totals will differ from official career
-   records. The UI must show "based on N covered matches, YYYY–YYYY".
-2. **Withheld Afghanistan matches.** Cricsheet withholds matches involving
-   Afghanistan (as of 2026-10-16: 14 Tests, 159 ODIs, 163 T20Is across
-   genders). Afghanistan players' records, and opponents' records against
-   Afghanistan, are therefore incomplete. The UI must warn about this.
-3. **Optional fields can be missing**: `player_of_match`, `match_type_number`,
-   `city`, `event`, `powerplays`, umpires, reviews. Missing values are stored
-   as `NULL` and shown as "not available" — never as 0.
-4. **Matches without play**: abandoned/no-result matches may have zero
-   innings. They are stored (for results) but contribute no ball-by-ball stats.
-5. **Names are short and not unique** (e.g. "V Kohli"). Full names are not in
-   the data. See [statistics-definitions.md](statistics-definitions.md) §1.
-6. **No sessions/fielding positions/ball tracking.** Test "phases" by session,
-   pitch maps, and shot types are not available.
-7. **Unknown enum values** (new `match_type`, `gender`, `kind`, `method`
-   values) are possible; the importer logs them for review.
+- An optional field the source does not supply is stored as **NULL** and must be shown as
+  "not available" — never 0, false or an empty string. Examples: `city`, `overs_limit` (Tests),
+  `match_type_number`, outcome margins, `toss_uncontested`, `target_*`, `penalty_runs_*`,
+  `ball_label`, review umpire.
+- Three cases are genuine zeros/falses because the **source format defines absence that way**:
+  - extras types (`wides`, `noballs`, `byes`, `legbyes`, `penalty`): the source lists only the
+    types that occurred, and the importer checks that their sum equals `runs.extras`;
+  - innings flags `declared`, `forfeited`, `super_over`: written only when true;
+  - `is_substitute` on fielders: written only when true.
+- A missing list (e.g. no officials, no player of the match) is stored as **no rows**, and the
+  data-quality report counts such matches.
 
-## 6. Import strategy
+## 6. Coverage and limitations
 
-1. Download archives + register into `data/raw/` (gitignored). Record each
-   archive's download date and checksum.
-2. Parse each match file; validate required fields and the format rule (§3).
-3. Upsert by Cricsheet match ID (idempotent: re-running changes nothing),
-   storing `data_version`, `revision`, and source file name.
-4. Players and venues are upserted by registry ID; names from the register.
-5. Rebuild derived per-player-per-match batting/bowling/fielding tables.
-6. Emit a data-quality report: counts per format, skipped files and reasons,
-   unknown enum values, matches without innings.
+1. **Not all historical international cricket.** Cricsheet men's data starts around **2001**;
+   careers that began earlier are only partly covered, so totals differ from official records.
+   Every statistic must state the matches and date range it is based on.
+2. **Withheld Afghanistan matches.** Since 14 November 2024 Cricsheet withholds matches involving
+   Afghanistan's men's team or played in the Afghanistan Premier League (archive READMEs on
+   2026-10-16: 14 Tests, 159 ODIs, 163 T20Is). Afghanistan players' records, and opponents'
+   records against Afghanistan, are incomplete. The UI must say so.
+3. **Selected date range only.** Local development imports matches whose **start date** is on or
+   after **2023-01-01** (`IMPORT_FROM_DATE`). The current local database holds 2,627 matches:
+   143 Tests (2023-01-02 → 2026-10-09), 481 ODIs (2023-01-09 → 2026-10-13) and 2,003 T20Is
+   (2023-01-03 → 2026-10-14), with 941,697 deliveries. A wider range can be imported later (§7).
+4. **Optional metadata gaps** in the 2023+ data (see the report for current numbers):
+   player of the match missing for 17 ODIs and 152 T20Is; umpires missing for 185 T20Is; city
+   missing for 3 T20Is; venue registry IDs present only for matches in 1.3.0 files.
+5. **No session, ball-tracking, fielding-position or shot data.** Test "phases" by session are
+   not available.
+6. **Unknown enum values** (new match types, dismissal kinds, methods) are accepted where they
+   do not affect storage and are flagged for review.
 
-**Local development subset:** men's Test, ODI and T20I matches with
-`dates[0] >= 2023-01-01` (`IMPORT_FROM_DATE`, roughly 800 matches). The full
-import is the same command without the date filter.
+## 7. Pipeline commands
 
-**Size estimate for the full dataset:** ~4.2 million deliveries; roughly
-0.4–0.8 GB in PostgreSQL including indexes (to be measured after the first
-import). See [deployment.md](deployment.md) for the free-tier implications.
+All commands run from `backend/` with the virtual environment active and `DATABASE_URL` set
+(only `import` and `report` need the database). See README "Data ingestion" for the full guide.
+
+```bash
+python -m app.ingest download                      # missing/invalid files only
+python -m app.ingest download --update             # conditional re-download if Cricsheet changed
+python -m app.ingest download --force              # always re-download
+python -m app.ingest validate                      # 2023-01-01 onward, no database needed
+python -m app.ingest import                        # 2023-01-01 onward (idempotent)
+python -m app.ingest import --formats test,odi --from 2019-01-01 --to 2022-12-31
+python -m app.ingest import --all-dates            # full available history
+python -m app.ingest report [--run-id N]           # regenerate a data-quality report
+```
+
+The date rule is: a match is selected when its **start date** (`info.dates[0]`) is inside the
+inclusive range, so a Test starting 2022-12-31 and ending in 2023 is not in a 2023+ import.
+
+## 8. Data-quality report
+
+Every `validate`/`import` writes `data/processed/quality_reports/<run>.json` and `.md` (plus
+`latest.json` / `latest.md`). Sections:
+
+- **Coverage and limitations** — the notes in §6 and the attribution.
+- **Files** — each archive's status (validated / rejected / missing), match-file count, size,
+  SHA-256 and download time (from `data/raw/cricsheet/manifest.json`), and the withheld counts
+  stated in each archive README.
+- **Matches** — discovered, outside the date range, selected, rejected, loaded
+  (inserted / updated / unchanged), excluded by classification, duplicate IDs, and counts by
+  format and start year.
+- **Database contents** (import only) — matches, deliveries, distinct batters/bowlers and
+  players by format; integrity checks; missing optional metadata; dismissal kinds.
+- **Validation findings** — counts by severity and code, with examples.
+
+How to read it:
+- An **error** rejects a match — nothing is guessed or partially stored. Errors include
+  unparseable JSON, missing required fields, names with no registry ID, and teams that are not
+  in the match.
+- A **warning** means the match was stored exactly as supplied but looks unusual (e.g. an over
+  with seven legal balls not noted in `miscounted_overs`, batter runs above six, runs that do not
+  add up, undocumented dismissal kinds, two wickets on one ball).
+- Integrity checks named `duplicate_*` and `*_gaps` must be **0**. A non-zero value indicates a
+  bug in the importer, not a data issue.
+- Missing-metadata counts are counts of NULLs (unknown values), not zeros.
+
+First 2023+ import (run #3, 2026-10-16): 2,627 matches selected, 0 rejected, 0 errors,
+29 warnings (21 undocumented dismissal kinds, 7 balls with two wickets, 1 `timed out` dismissal of
+a player who was not at the crease — all genuine source records). All integrity checks are 0.

@@ -1,0 +1,18 @@
+This zip archive contains data files from Cricsheet in JSON format. This
+archive contains 3627 T20 matches. A further 163 matches have been withheld
+due to either featuring the Afghanistan men's team or being played in the
+Afghanistan Premier League, due to the Cricsheet policy to no longer feature
+matches involving Afghanistan men or played in Afghanistan Premier League (see
+https://cricsheet.org/withheld-matches for more information).
+
+2026-05-24 - international - T20 - male - 1535418 - Sierra Leone vs Cameroon
+2025-11-24 - international - T20 - male - 1511998 - Thailand vs Malaysia
+2024-06-04 - international - T20 - male - 1415706 - Scotland vs England
+2024-03-20 - international - T20 - male - 1424761 - Ghana vs Kenya
+2023-11-23 - international - T20 - male - 1407719 - Cambodia vs Indonesia
+2023-10-14 - international - T20 - male - 1400988 - Rwanda vs Nigeria
+2022-12-15 - international - T20 - male - 1349128 - Uganda vs Rwanda
+2022-10-24 - international - T20 - male - 1298152 - Zimbabwe vs South Africa
+2021-10-20 - international - T20 - male - 1283034 - Swaziland vs Ghana
+2019-11-10 - international - T20 - male - 1187669 - New Zealand vs England
+2018-07-29 - international - T20 - male - 1141835 - Netherlands vs Nepal

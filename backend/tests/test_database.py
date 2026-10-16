@@ -11,6 +11,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from fastapi import FastAPI
 from sqlalchemy import Engine, create_engine, inspect, pool, text
 from sqlalchemy.exc import IntegrityError
@@ -43,11 +44,45 @@ def engine(test_database_url: str) -> Iterator[Engine]:
 
 def test_upgrade_creates_schema(engine: Engine) -> None:
     tables = set(inspect(engine).get_table_names())
-    assert {"alembic_version", "import_runs"} <= tables
+    assert {
+        "alembic_version",
+        "import_runs",
+        "import_issues",
+        "people",
+        "matches",
+        "innings",
+        "deliveries",
+        "wickets",
+    } <= tables
+    head = ScriptDirectory.from_config(_alembic_config(None)).get_current_head()
+    assert head == "0002"
     with engine.connect() as connection:
         assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
-            "0001"
+            head
         )
+
+
+def test_migration_0002_preserves_existing_import_runs(test_database_url: str) -> None:
+    """Upgrading 0001 -> 0002 keeps existing import_runs rows (extended, not recreated)."""
+    engine = create_engine(test_database_url, poolclass=pool.NullPool)
+    try:
+        with engine.begin() as connection:
+            config = _alembic_config(connection)
+            command.downgrade(config, "base")
+            command.upgrade(config, "0001")
+            connection.execute(
+                text(
+                    "INSERT INTO import_runs (source, dataset, status) "
+                    "VALUES ('cricsheet', 'phase2', 'succeeded')"
+                )
+            )
+            command.upgrade(config, "head")
+            row = connection.execute(
+                text("SELECT dataset, status, command, matches_inserted FROM import_runs")
+            ).one()
+        assert tuple(row) == ("phase2", "succeeded", "import", 0)
+    finally:
+        engine.dispose()
 
 
 def test_models_match_migrations(engine: Engine) -> None:

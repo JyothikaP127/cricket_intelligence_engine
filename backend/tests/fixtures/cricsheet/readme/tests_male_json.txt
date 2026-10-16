@@ -1,0 +1,9 @@
+This zip archive contains data files from Cricsheet in JSON format. This
+archive contains 896 Test matches. A further 14 matches have been withheld due
+to either featuring the Afghanistan men's team or being played in the
+Afghanistan Premier League, due to the Cricsheet policy to no longer feature
+matches involving Afghanistan men or played in Afghanistan Premier League (see
+https://cricsheet.org/withheld-matches for more information).
+
+2024-01-03 - international - Test - male - 1387604 - South Africa vs India
+2009-02-13 - international - Test - male - 352662 - West Indies vs England

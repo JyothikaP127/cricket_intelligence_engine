@@ -6,9 +6,9 @@ head-to-head analysis, match exploration, favorites, and an AI assistant.
 Initial formats: men's international **Test**, **ODI** and **T20I**, kept
 separate throughout the application.
 
-> **Status:** Phase 2 — backend foundation (FastAPI app, configuration,
-> database connectivity, migrations, health checks, tests). No cricket data or
-> statistics yet. See the [phased plan](docs/architecture.md#phased-plan).
+> **Status:** Phase 3 — Cricsheet ingestion pipeline (download, validation,
+> normalized PostgreSQL schema, idempotent import, data-quality report). No
+> statistics API or frontend yet. See the [phased plan](docs/architecture.md#phased-plan).
 
 ## Requirements
 - All statistics must be calculated from verified match data.
@@ -33,10 +33,11 @@ Alembic · PostgreSQL · pytest
 
 ## Repository layout
 ```
-backend/      FastAPI app, Alembic migrations, tests (importer from Phase 3)
+backend/      FastAPI app, Cricsheet ingestion (app/ingest), Alembic migrations, tests
 frontend/     React + Vite app                     (from Phase 6)
 docs/         project documentation
 data/raw/     local Cricsheet downloads — gitignored
+data/processed/ data-quality reports — gitignored
 transcripts/  exported development transcripts
 ```
 
@@ -59,6 +60,10 @@ hosting dashboards. Real environment variables override `.env`.
 | `CORS_ORIGINS` | no (`http://localhost:5173`) | Comma-separated frontend origins |
 | `API_DOCS_ENABLED` | no | Defaults to on, except in production |
 | `LOG_LEVEL` | no (`info`) | Application log level |
+| `CRICSHEET_BASE_URL` | no (`https://cricsheet.org`) | Data source (HTTPS only) |
+| `DATA_RAW_DIR` | no (`data/raw`) | Downloaded archives and register files |
+| `DATA_PROCESSED_DIR` | no (`data/processed`) | Data-quality reports |
+| `IMPORT_FROM_DATE` | no (`2023-01-01`) | Default earliest match start date for imports |
 
 ## Backend setup (Windows, Git Bash or PowerShell)
 
@@ -132,10 +137,65 @@ reproducible installs are in `requirements.txt` (runtime) and
 reinstall it in a fresh virtual environment, run the tests, and update the
 pins from `python -m pip freeze`.
 
+## Data ingestion (Cricsheet)
+
+Men's international **Test, ODI and T20I** ball-by-ball data from
+[Cricsheet](https://cricsheet.org). Details, schema mapping and limitations:
+[docs/data-sources.md](docs/data-sources.md).
+
+Run from `backend/` with the virtual environment active. `download` and `validate` need no
+database; `import` and `report` need `DATABASE_URL` and an up-to-date schema.
+
+```bash
+python -m alembic upgrade head          # once, and after pulling new migrations
+python -m app.ingest download           # ~50 MB into data/raw/cricsheet/ (skips valid files)
+python -m app.ingest validate           # dry run: checks files + 2023+ matches, writes a report
+python -m app.ingest import             # loads matches starting 2023-01-01 or later
+python -m app.ingest report             # regenerate the report for the latest import run
+```
+
+Options (`validate` and `import`):
+
+| Option | Meaning |
+|---|---|
+| `--formats test,odi,t20i` | Limit formats (default: all three) |
+| `--from YYYY-MM-DD` | Earliest match **start** date (default `IMPORT_FROM_DATE`, 2023-01-01) |
+| `--to YYYY-MM-DD` | Latest match start date (default: none) |
+| `--all-dates` | No lower bound: the full history Cricsheet provides (~7,100 matches, ~4 M deliveries) |
+| `--force-reload` | (`import`) rewrite matches even if their file is unchanged |
+
+`download --update` re-checks Cricsheet and replaces a file only if the server has a newer copy;
+`download --force` always downloads again. Downloads are validated (type, size, zip integrity,
+safe member names, CSV columns) before replacing an existing file. Archives are never extracted.
+
+**Rerunning safely.** Imports are idempotent: rerunning inserts only missing matches, updates
+matches whose source file changed (in place, same ID), and skips unchanged ones. Each match is
+loaded in its own transaction, so an invalid file or a failure in one match never affects other
+matches. Interrupted runs can simply be rerun. To widen the range later, run e.g.
+`python -m app.ingest import --from 2015-01-01`; existing matches are skipped.
+
+**Recovery.** If the schema is behind, `import` refuses to run and tells you to run
+`python -m alembic upgrade head`. To rebuild the local database from scratch (destructive — only
+for your own development database): `python -m alembic downgrade base`, then
+`python -m alembic upgrade head`, then `python -m app.ingest import`.
+
+**Data-quality report.** Every run writes `data/processed/quality_reports/<run>.md` and `.json`
+(and `latest.*`): files and checksums, matches discovered/selected/rejected/loaded, counts by
+format and year, distinct players and deliveries, missing metadata, integrity checks, and every
+validation finding. *Errors* reject a match (nothing is guessed); *warnings* are stored unchanged
+but flagged; `duplicate_*` and `*_gaps` checks must be 0. See
+[docs/data-sources.md §8](docs/data-sources.md#8-data-quality-report).
+
+**Missing is not zero.** Values the source does not supply are NULL ("not available"). Zeros
+appear only where the source format defines absence as zero (e.g. extras types).
+
 ## Data and attribution
 Ball-by-ball data from [Cricsheet](https://cricsheet.org), licensed under the
 [Open Data Commons Attribution License 1.0](http://opendatacommons.org/licenses/by/1.0/).
-Statistics on this site cover only matches available in Cricsheet (men's data
-from about 2001; matches involving Afghanistan are currently withheld by
-Cricsheet), so they may differ from official career records. Raw datasets are
-downloaded locally and are not stored in this repository.
+The same attribution is returned by `GET /api/v1` (`data_source`) for display on the website.
+
+Statistics cover only matches available in Cricsheet and imported locally (by default, matches
+starting 2023-01-01 or later). Cricsheet men's data starts around 2001, and matches involving
+Afghanistan's men's team are currently withheld by Cricsheet, so figures may differ from
+official career records. This is **not** a complete record of all international cricket. Raw
+datasets are downloaded locally and are not stored in this repository.

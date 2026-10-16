@@ -1,0 +1,9 @@
+This zip archive contains data files from Cricsheet in JSON format. This
+archive contains 2596 ODI matches. A further 159 matches have been withheld
+due to either featuring the Afghanistan men's team or being played in the
+Afghanistan Premier League, due to the Cricsheet policy to no longer feature
+matches involving Afghanistan men or played in Afghanistan Premier League (see
+https://cricsheet.org/withheld-matches for more information).
+
+2026-10-03 - international - ODI - male - 1554409 - Namibia vs United Arab Emirates
+2016-06-19 - international - ODI - male - 932861 - Australia vs South Africa

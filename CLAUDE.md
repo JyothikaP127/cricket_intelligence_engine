@@ -29,10 +29,13 @@ Build Cricket Intelligence, a full-stack cricket analytics application.
   each with `team_type "international"` and `gender "male"`. `IT20` means
   non-official T20 internationals and is excluded; club T20 is excluded.
 - Players are keyed by Cricsheet registry ID, never by name.
-- Local development imports matches from 2023-01-01 onward.
+- Local development imports matches from 2023-01-01 onward (match start date).
+- Ingestion lives in `backend/app/ingest/` (`python -m app.ingest download|validate|import|report`).
+  Imports are idempotent and per-match transactional; never edit imported data by hand.
 - Statistic definitions live in `docs/statistics-definitions.md`; update it
   and its tests together.
 - Raw datasets live in `data/raw/` (gitignored). Never commit them.
 - Hosting candidates: Vercel or Cloudflare Pages (frontend), Render (backend),
   Neon (PostgreSQL). Ask before any paid service.
-- Transcript process: `docs/transcript-workflow.md`.
+- Transcript process: `docs/transcript-workflow.md` — export and convert once, at the end of
+  the entire project, in this same conversation.

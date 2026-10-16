@@ -4,11 +4,12 @@ No credentials are hard-coded here. ``DATABASE_URL`` is optional outside product
 API can start (and report itself "not ready") without a database.
 """
 
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -59,15 +60,37 @@ class Settings(BaseSettings):
     # None means "enabled except in production".
     api_docs_enabled: bool | None = None
 
+    # --- Data ingestion (Phase 3) -------------------------------------------------------------
+    cricsheet_base_url: str = "https://cricsheet.org"
+    # Relative paths are resolved against the repository root.
+    data_raw_dir: Path = Path("data/raw")
+    data_processed_dir: Path = Path("data/processed")
+    # Default lower bound (match start date) for validate/import; the CLI can widen it.
+    import_from_date: date = date(2023, 1, 1)
+
     @field_validator("app_env", "log_level", mode="before")
     @classmethod
     def _lowercase(cls, value: object) -> object:
         return value.strip().lower() if isinstance(value, str) else value
 
-    @field_validator("api_docs_enabled", mode="before")
+    @field_validator("api_docs_enabled", "import_from_date", mode="before")
     @classmethod
-    def _blank_means_default(cls, value: object) -> object:
-        return None if isinstance(value, str) and not value.strip() else value
+    def _blank_means_default(cls, value: object, info: ValidationInfo) -> object:
+        if isinstance(value, str) and not value.strip():
+            return cls.model_fields[info.field_name].get_default(call_default_factory=True)
+        return value
+
+    @field_validator("cricsheet_base_url")
+    @classmethod
+    def _https_only(cls, value: str) -> str:
+        if not value.startswith("https://"):
+            raise ValueError("CRICSHEET_BASE_URL must use https://")
+        return value.rstrip("/")
+
+    @field_validator("data_raw_dir", "data_processed_dir")
+    @classmethod
+    def _resolve_against_repo_root(cls, value: Path) -> Path:
+        return value if value.is_absolute() else (REPO_ROOT / value).resolve()
 
     @field_validator("database_url", mode="before")
     @classmethod

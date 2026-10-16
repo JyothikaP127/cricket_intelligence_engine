@@ -31,12 +31,18 @@ def _add_test_routes(app: FastAPI) -> None:
 def test_api_v1_info(client) -> None:
     response = client.get("/api/v1")
     assert response.status_code == 200
-    assert response.json() == {
+    body = response.json()
+    source = body.pop("data_source")
+    assert body == {
         "name": "Cricket Intelligence API",
         "version": __version__,
         "api_version": "v1",
         "docs_url": "/docs",
     }
+    # The website shows this attribution (required by the ODC-BY licence).
+    assert source["name"] == "Cricsheet"
+    assert source["licence_url"] == "http://opendatacommons.org/licenses/by/1.0/"
+    assert "Cricsheet" in source["attribution"] and "ODC-BY" in source["licence"]
 
 
 def test_unknown_route_uses_error_envelope(client) -> None:

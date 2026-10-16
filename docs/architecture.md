@@ -1,6 +1,7 @@
 # Architecture
 
-Status: **approved in Phase 1** (2026-10-16).
+Status: approved in Phase 1; backend foundation (Phase 2) and Cricsheet ingestion (Phase 3)
+implemented (2026-10-16).
 
 ## Overview
 
@@ -19,15 +20,16 @@ Status: **approved in Phase 1** (2026-10-16).
    │
    ▼
  PostgreSQL
-   ├── source tables    matches, teams, venues, players, match_players,
-   │                    innings, deliveries, wickets, fielders, replacements
-   ├── derived tables   batting_innings, bowling_innings, fielding_innings
-   │                    (one row per player per innings, rebuilt by the importer)
-   └── app tables       users, favorite_players, saved_comparisons   (Phase 7)
+   ├── source tables    people (+ aliases, identifiers), teams, venues, matches,
+   │                    match_players/officials/awards, innings (+ powerplays, absent hurt),
+   │                    deliveries, wickets, wicket_fielders, delivery_reviews/replacements
+   ├── import tables    import_runs, import_issues
+   ├── derived tables   batting/bowling/fielding per innings              (Phase 4)
+   └── app tables       users, favorite_players, saved_comparisons        (Phase 7)
    ▲
    │
- ingest/ (Python CLI, Pandas where useful)
-   download → validate → normalise → upsert → rebuild derived tables → report
+ app/ingest/ (Python CLI: python -m app.ingest)
+   download → validate archive → parse JSON → classify → validate → load → report
 ```
 
 ## Technology choices
@@ -71,17 +73,18 @@ Status: **approved in Phase 1** (2026-10-16).
 │   ├── pyproject.toml          project metadata, dependency ranges, pytest + Ruff config
 │   ├── requirements.txt        pinned runtime dependencies (used in production)
 │   ├── requirements-dev.txt    pinned test/tooling dependencies
-│   ├── alembic.ini, alembic/   migrations (versions/0001_create_import_runs.py)
+│   ├── alembic.ini, alembic/   migrations (0001 import_runs, 0002 cricket schema)
 │   ├── app/
 │   │   ├── main.py             create_app() factory, middleware, routers, lifespan
 │   │   ├── core/               config.py, errors.py, request_id.py, logging.py
 │   │   ├── db/                 base.py (DeclarativeBase + naming convention), session.py
-│   │   ├── models/             ORM models (import_run.py)
+│   │   ├── models/             people.py, match.py, delivery.py, import_run.py
 │   │   ├── schemas/            Pydantic response models (health, errors, meta)
 │   │   ├── api/                deps.py, health.py, v1/router.py (+ feature routers later)
-│   │   └── services/           health.py (+ stats/ in Phase 4)
-│   ├── ingest/                 (Phase 3) download, parse, load, CLI
-│   └── tests/                  config, health, API, PostgreSQL integration
+│   │   ├── services/           health.py (+ stats/ in Phase 4)
+│   │   └── ingest/             Cricsheet pipeline (see "Data ingestion" below)
+│   └── tests/                  unit, API, ingest, PostgreSQL integration;
+│                               fixtures/cricsheet/ = small real Cricsheet extract
 ├── frontend/      (Phase 6) Vite app
 ├── data/raw/      local downloads (gitignored)
 ├── data/processed/ local intermediates (gitignored)
@@ -160,6 +163,64 @@ envelope:
   reason, when `TEST_DATABASE_URL` is unset, and refuse databases not named
   `*_test`.
 
+## Data ingestion (Phase 3)
+
+### Components (`backend/app/ingest/`)
+
+| Module | Responsibility | Touches DB? |
+|---|---|---|
+| `sources.py` | Verified Cricsheet URLs, size limits, attribution text | no |
+| `http.py` | stdlib HTTPS client (timeouts, User-Agent) and bounded retry with backoff | no |
+| `download.py` | Stream to `.part`, enforce size/type, hash, validate, atomic replace, `manifest.json` | no |
+| `archive.py` | Zip/CSV validation: safe member names, size/ratio limits, CRC, required columns; reads members **without extracting** | no |
+| `formats.py` | Men's international Test/ODI/T20I classification | no |
+| `parse.py` | Strict JSON → dataclasses (names, source order, optional → `None`) | no |
+| `identity.py` | Register loading (`people.csv`, `names.csv`); per-match name → ID mapping | no |
+| `validate.py` | Schema + cricket-rule checks → errors (reject) / warnings (flag) | no |
+| `load.py` | Register upsert; per-match transactional insert/update | yes |
+| `pipeline.py` | Selection (formats, start-date range, README pre-filter), run bookkeeping | yes (import) |
+| `report.py` | JSON + Markdown data-quality report, database integrity checks | read-only |
+| `cli.py` | `download`, `validate`, `import`, `report` | — |
+
+### Schema (migration `0002`)
+
+```
+people ─┬─ person_aliases (alias, source: register | names_csv | match)
+        └─ person_identifiers (source e.g. cricinfo, external_id)
+teams, venues (name + city, optional cricsheet_id)
+matches ─┬─ match_players (person, team, squad_position)
+         ├─ match_officials (role, position, person?, name)
+         ├─ match_awards (player_of_match)
+         └─ innings ─┬─ innings_powerplays, innings_absent_hurt
+                     └─ deliveries ─┬─ wickets ── wicket_fielders
+                                    ├─ delivery_reviews
+                                    └─ delivery_replacements
+import_runs ── import_issues          (matches.last_import_run_id → import_runs)
+```
+
+Keys and constraints: `people.id` is the 8-hex Cricsheet identifier (CHECK on format);
+`matches.source_match_id` is UNIQUE; innings are UNIQUE on (match, innings_number); deliveries on
+(innings, sequence) and (innings, over_number, ball_in_over); wickets on (delivery, position).
+CHECKs cover formats, toss decisions, distinct teams, ordered dates, non-negative runs, valid
+import statuses and issue severities, and "fielder is identified or a substitute". Child rows
+cascade from their match. Indexes support the Phase 4 queries (deliveries by batter/bowler,
+wickets by player, match players by person, matches by format + start date).
+
+### Idempotency, transactions and recovery
+
+- Each match is loaded in **its own transaction**. Any error rolls back that match only; it is
+  recorded as `load_failed` and the run continues. Previously imported matches are untouched.
+- A match is skipped as **unchanged** when its file's SHA-256 matches the stored
+  `content_sha256`. A changed file **updates the match in place** (same `matches.id`) and replaces
+  its child rows inside one transaction, so a failed update leaves the previous version intact.
+- The register is upserted in one transaction before matches are loaded.
+- `import_runs` records every run (status `running` → `succeeded` | `completed_with_errors` |
+  `failed`, selection, counters, JSON summary); `import_issues` stores errors and warnings (up to
+  500 rows per code per run; totals are always complete in the summary).
+- Recovery: rerunning the same command is always safe; it inserts only what is missing and
+  skips what is unchanged. A run left `running` (e.g. after a crash) has no effect on data
+  integrity and can be ignored. Use `--force-reload` to rewrite every selected match.
+
 ## Future features
 
 - **Authentication (Phase 7):** email + password (hashed with a modern
@@ -177,7 +238,7 @@ envelope:
 |---|---|
 | 1 | Foundation: Git, docs, `.gitignore`, `.env.example`, data plan ✅ |
 | 2 | Backend foundation: FastAPI app, config, `/health` + `/health/ready`, SQLAlchemy, Alembic, pytest, Ruff ✅ |
-| 3 | Importer, real-file fixtures, import 2023+ subset, data-quality report |
+| 3 | Cricsheet ingestion: downloader, schema (migration 0002), parser, validator, loader, CLI, data-quality report, 2023+ import ✅ |
 | 4 | Statistics engine (batting, bowling, fielding per format) with tests |
 | 5 | API: search, profile, compare, recent form, head-to-head, splits |
 | 6 | Frontend: search, profile, comparison, charts |
