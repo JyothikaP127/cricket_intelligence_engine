@@ -10,6 +10,7 @@ import type {
   InningsScorecard,
   PlayerProfileResponse,
   PlayerStatsResponse,
+  SimilarPlayersResponse,
   TeamRecordStats,
 } from "../api/endpoints";
 
@@ -24,12 +25,14 @@ export const source: DataSource = {
 
 export const coverage: Coverage = {
   dataset: [
-    { format: "test", matches: 11, first_match_date: "2023-01-02", last_match_date: "2026-10-09" },
-    { format: "odi", matches: 22, first_match_date: "2023-01-09", last_match_date: "2026-10-13" },
-    { format: "t20i", matches: 33, first_match_date: "2023-01-03", last_match_date: "2026-10-14" },
+    { format: "test", matches: 11, first_match_date: "2001-12-13", last_match_date: "2026-10-09" },
+    { format: "odi", matches: 22, first_match_date: "2002-06-20", last_match_date: "2026-10-13" },
+    { format: "t20i", matches: 33, first_match_date: "2005-02-17", last_match_date: "2026-10-14" },
   ],
+  requested_from: "2000-01-01",
   notes: [
-    "Statistics are computed only from the imported Cricsheet matches (match start dates 2023-01-02 to 2026-10-14); they are not complete career records.",
+    "Statistics are computed only from the imported Cricsheet matches (Tests 2001-12-13 to 2026-10-09; ODIs 2002-06-20 to 2026-10-13; T20Is 2005-02-17 to 2026-10-14); they are not complete career records.",
+    "Matches were requested from 2000-01-01 onward, but the earliest imported match is later for Tests (2001-12-13), ODIs (2002-06-20), T20Is (2005-02-17): Cricsheet provides no earlier ball-by-ball data for those formats.",
     "Cricsheet currently withholds matches involving Afghanistan's men's team.",
   ],
 };
@@ -297,3 +300,75 @@ export const scorecard: InningsScorecard = {
     },
   ],
 };
+
+const similarSample = {
+  matches: 40,
+  batting_innings: 38,
+  balls_faced: 1400,
+  dismissals: 30,
+  bowling_innings: 0,
+  legal_balls_bowled: 0,
+  wickets: 0,
+  catches: 15,
+  stumpings: 0,
+};
+
+export function similarResponse(
+  overrides: Partial<SimilarPlayersResponse> = {},
+): SimilarPlayersResponse {
+  return {
+    player: { id: "ba607b88", name: "V Kohli" },
+    format: "odi",
+    profile: "batting",
+    available_profiles: ["batting"],
+    eligible: true,
+    reasons: [],
+    sample: similarSample,
+    minimum_sample: {
+      innings: 10,
+      batting_balls: 300,
+      dismissals: 10,
+      bowling_balls: 600,
+      wickets: 15,
+    },
+    pool_size: 412,
+    features: [],
+    results: [
+      {
+        rank: 1,
+        player: { id: "a343262c", name: "JE Root" },
+        similarity_score: 78.4,
+        rms_difference: 0.243,
+        cosine_similarity: 0.91,
+        sample: { ...similarSample, matches: 35, batting_innings: 33, dismissals: 25 },
+        metrics: [
+          {
+            key: "batting_average",
+            label: "Batting average",
+            player_value: 55.2,
+            similar_player_value: 50.1,
+            z_difference: -0.31,
+          },
+          {
+            key: "batting_strike_rate",
+            label: "Batting strike rate",
+            player_value: 93.4,
+            similar_player_value: 92.8,
+            z_difference: -0.05,
+          },
+        ],
+        closest_metrics: ["batting_strike_rate", "batting_average"],
+        largest_differences: [],
+        explanation:
+          "Closest on Batting strike rate (93.4 v 92.8) and Batting average (55.2 v 50.1). No metric differs by half a standard deviation or more.",
+      },
+    ],
+    method: "Players are compared within one format and one profile.",
+    interpretation: "Similarity is not a prediction of future performance.",
+    features_built_at: "2026-10-17T10:00:00Z",
+    features_stale: false,
+    coverage,
+    source,
+    ...overrides,
+  };
+}

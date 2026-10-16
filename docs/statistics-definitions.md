@@ -12,7 +12,8 @@ from explicit delivery scenarios, and is checked against real imported matches i
   figure is produced only when explicitly requested (`StatsFilter(combine_formats=True)`) and is
   labelled as combined.
 - **Coverage is stated.** Statistics cover only matches imported from Cricsheet (locally: matches
-  starting 2023-01-01 or later). Player results report the number of matches and the first/last
+  starting 2000-01-01 or later, which in practice means from 2001-12-19 for Tests, 2002-06-27 for
+  ODIs and 2005-02-17 for T20Is). Player results report the number of matches and the first/last
   match dates they are based on. See [data-sources.md §6](data-sources.md#6-coverage-and-limitations).
 - **Unavailable is not zero.** A rate whose denominator is zero (average with no dismissals,
   strike rate with no balls, economy with no legal balls) is `null`, never 0 or infinity. A value
@@ -203,7 +204,7 @@ rate follow §4 and are `null` with zero denominators.
 - **No result / abandoned after play started**: deliveries that were bowled count towards
   individual statistics (standard scoring practice); team result is "no result".
 - **No innings at all**: the match counts as an appearance but contributes no batting or
-  bowling. None exist in the 2023+ data.
+  bowling. None exist in the imported data (checked on the 2000+ data, 2026-10-17).
 - **Innings without deliveries** (e.g. forfeited): no batting/bowling lines; the scorecard shows
   0 for 0 in 0.0 overs and `forfeited = true`.
 - **Unusual structures**: Tests with 3 innings (innings victory or rain) and limited-overs matches
@@ -227,12 +228,19 @@ rate follow §4 and are `null` with zero denominators.
   compares it with independent SQL aggregates and with the source's own targets and result
   margins (read-only).
 - **Internal consistency** checks (totals, wickets, batting/bowling identities, balls) must all
-  pass. They pass for all 2,627 imported matches (5,514 innings).
-- **Agreement with other source fields** reports source discrepancies without changing data. On
-  2026-10-16, two 2023+ matches disagree within the source itself:
-  - 1495657: the deliveries give a 45-run margin, but the stated margin is 46.
-  - 1457218: the deliveries give a first-innings total of 166, but the target of 169 implies 168.
-  The engine reports the totals the ball-by-ball data supports.
+  pass. They pass for all 7,118 imported matches (15,729 innings; re-run 2026-10-17 after the
+  2000+ backfill, 186 s). Before that they passed for the 2,627 matches from 2023 onward.
+- **Agreement with other source fields** reports source discrepancies without changing data. Of
+  5,497 checked targets and 3,240 checked run margins, two disagree within the source itself
+  (both T20Is; the historical matches added none):
+  - 1495657 (Romania v Luxembourg, 2025-07-26): the deliveries give 178 v 133, a 45-run margin,
+    but `outcome.by.runs` is 46. The stated target (179) agrees with the deliveries, so the
+    margin field is the likely error.
+  - 1457218 (United Arab Emirates v Bhutan, 2024-11-19): the deliveries give a first-innings
+    total of 166, but the target of 169 implies 168. The stated margin (63 = 166 − 103) agrees
+    with the deliveries, so the target field is the likely error.
+  Neither can be resolved from the source, so both remain documented warnings. The engine reports
+  the totals the ball-by-ball data supports.
 
 ## 13. Known limitations
 
@@ -242,6 +250,77 @@ rate follow §4 and are `null` with zero denominators.
 - Appearances include listed replacements without knowing when they joined.
 - Venue identity is by name and city as written in each match, so a ground written two ways
   appears as two venues.
-- Statistics are computed per request from deliveries; heavy players need a few thousand rows per
-  query (see architecture.md for timings). Pre-computed tables can be added later if the API needs
-  them.
+- Statistics are computed per request from deliveries; with full careers (2000+ data) a heavy
+  player needs 30,000–60,000 deliveries per unfiltered request, taking 2–5 s locally (see api.md
+  "Performance"). Pre-computed per-innings tables can be added later if lower latency is needed.
+- Figures mix eras: scoring rates changed between 2001 and 2026, and nothing is era-adjusted.
+
+## 14. Player similarity (Phase 8)
+
+Implemented in `backend/app/services/similarity/` (`model.py`: pure rules, `build.py`: feature
+build, `service.py`: lookup) and exposed as `GET /api/v1/players/{id}/similar`. Unit tests:
+`backend/tests/test_similarity_unit.py`; database and API tests: `test_similarity_db.py`.
+
+**What it answers.** "Which players have the most similar *recorded* statistical profile to this
+player in this format?" It is descriptive. It is **not** a prediction of future performance and
+not a statement that two players are equally skilled (samples, eras, opponents, conditions and
+batting positions differ).
+
+**Inputs.** For each player and format, the build (`python -m app.services.similarity build`)
+runs every imported match through the engine's own functions (§4, §5, §7) and stores raw counts
+in `player_format_features`. All rates below are recomputed from those counts with the same
+`ratio` rule as everywhere else, so they equal the player's statistics page for that format with
+no filters (a test checks this for every player). Similarity always uses all imported matches of
+the format; date and opponent filters are not applied.
+
+**Profiles (no single universal score).** A player is compared as one of:
+
+| Profile | Features (all from §4/§5) |
+|---|---|
+| Batting | batting average, batting strike rate, dot-ball % faced, % of runs from boundaries, balls faced per innings |
+| Bowling | economy, bowling strike rate, dot-ball % bowled, legal balls bowled per innings |
+| All-round | all nine |
+
+Bowling average is not a separate feature because it equals economy × strike rate ÷ 6 and would
+double-count the same information. Fielding (catches, stumpings, run-out involvements) is shown
+as context but not scored: it depends heavily on position and wicket-keeping and is sparse.
+
+**Minimum samples** (a player must meet them to be in the pool or to get results):
+
+| Format | Innings | Batting: balls faced, dismissals | Bowling: legal balls, wickets |
+|---|---|---|---|
+| Test | 10 | 600, 10 | 1,200, 15 |
+| ODI | 10 | 300, 10 | 600, 15 |
+| T20I | 10 | 150, 8 | 240, 10 |
+
+A rate built on *n* events has a relative standard error of roughly 1/√n (10 dismissals ≈ ±32%,
+15 wickets ≈ ±26%), and strike rates and economy need enough balls to settle. Without minimums,
+a player with two innings at a strike rate of 250 would dominate both the results and the pool
+statistics. `min_innings` can raise (never lower) the innings minimum.
+
+**Standardisation.** Each feature becomes a z-score using the mean and population standard
+deviation of the eligible pool for that format and profile, clipped to ±3 so one extreme value
+cannot dominate. A feature with no spread in the pool is not used.
+
+**Missing values.** A rate that cannot be calculated is never replaced by 0 or by the mean. Two
+players are compared on the features both have; a pair sharing fewer than 3 features is not
+scored. (With the minimums above, every core rate is normally available.)
+
+**Score.** Neighbours are ranked by the root-mean-square difference of the shared z-scores
+(`rms_difference`: the typical gap in pool standard deviations).
+`similarity_score = 100 × exp(−rms_difference)`: 100 = identical standardised profile, ≈ 61 =
+half a standard deviation apart on average, ≈ 37 = one standard deviation. The cosine similarity
+of the two z-score vectors is also returned: it says whether the profiles point the same way
+relative to the pool average, but it ignores magnitude (a slightly-above-average and a
+far-above-average player can have cosine 1), so it is not used for ranking. Ties are broken by
+player ID, so the same data always gives the same order.
+
+**Explanations.** Each result lists every compared metric with both players' real values and the
+gap in standard deviations, the two closest metrics, and up to two largest gaps (only gaps of at
+least 0.5 SD are called differences).
+
+**Limitations.** Profiles mix eras (2001–2026) without adjusting for changing scoring rates;
+players whose careers are only partly covered are compared on the covered part; batting
+position, opposition strength and conditions are not modelled; the features describe outcomes,
+not technique. Features must be rebuilt after each import (`features_stale` in the API says when
+the stored build no longer matches the number of imported matches).

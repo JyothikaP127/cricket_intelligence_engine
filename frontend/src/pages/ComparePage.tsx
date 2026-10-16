@@ -12,7 +12,7 @@ import { api } from "../api/endpoints";
 import { SaveComparisonPanel } from "../components/AccountActions";
 import { ComparisonChart } from "../components/Charts";
 import EntityPicker, { type PickerOption } from "../components/EntityPicker";
-import { DateRangeFields, FormatSelect } from "../components/Filters";
+import { DateRangeFields, FormatSelect, coverageBounds } from "../components/Filters";
 import { searchPlayerOptions, searchTeamOptions, searchVenueOptions } from "../components/pickers";
 import {
   Card,
@@ -317,6 +317,7 @@ export default function ComparePage() {
             from={draft.from}
             to={draft.to}
             error={dateRangeError(draft.from, draft.to)}
+            bounds={coverageBounds(result.data?.coverage, draft.format)}
             onChange={(r) => setDraft((d) => ({ ...d, ...r }))}
           />
           <div>

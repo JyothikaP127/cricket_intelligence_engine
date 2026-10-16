@@ -72,7 +72,7 @@ describe("authentication flows", () => {
     expect(login.body).toEqual({ email: "fan@example.com", password: "Correct horse battery 9" });
     // The nav now shows account links instead of "Log in".
     expect(screen.getAllByRole("link", { name: "Fan" }).length).toBeGreaterThan(0);
-  });
+  }, 30_000); // renders the whole app with lazily loaded routes
 
   it("shows one generic message for failed logins and clears the password", async () => {
     renderApp("/login", (url) =>

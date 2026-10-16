@@ -52,7 +52,7 @@ def _add_selection_args(parser: argparse.ArgumentParser) -> None:
         dest="date_from",
         type=_iso_date,
         metavar="YYYY-MM-DD",
-        help="earliest match start date (default: IMPORT_FROM_DATE, 2023-01-01)",
+        help="earliest match start date (default: IMPORT_FROM_DATE, 2000-01-01)",
     )
     group.add_argument(
         "--all-dates",

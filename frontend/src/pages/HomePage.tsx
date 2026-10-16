@@ -113,8 +113,10 @@ export default function HomePage() {
           </ul>
           <div className="mt-4">
             <Notice tone="warning" title="Not complete career records">
-              Statistics cover only the matches imported from Cricsheet (from 2023 onward in this
-              dataset). Matches involving Afghanistan are currently withheld by Cricsheet.
+              Statistics cover only the matches imported from Cricsheet; the date ranges actually
+              available for each format are shown in the coverage table. Cricsheet has no
+              ball-by-ball data for older matches, some later matches are missing, and matches
+              involving Afghanistan are currently withheld.
             </Notice>
           </div>
           <p className="mt-4 text-sm text-slate-600">

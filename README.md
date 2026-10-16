@@ -6,9 +6,10 @@ head-to-head analysis, match exploration, favorites, and an AI assistant.
 Initial formats: men's international **Test**, **ODI** and **T20I**, kept
 separate throughout the application.
 
-> **Status:** Phase 7 — user accounts (secure cookie sessions), favourite players and saved
-> comparisons, on top of the statistics API and React frontend. The AI assistant and production
-> deployment come later. See the [phased plan](docs/architecture.md#phased-plan).
+> **Status:** Phase 8 — historical Cricsheet data (target 2000-01-01; Tests from 2001-12-19, ODIs
+> from 2002-06-27, T20Is from 2005-02-17; 7,118 matches) and explainable player similarity, on
+> top of the statistics API, React frontend and user accounts. Production deployment and the AI
+> assistant come later. See the [phased plan](docs/architecture.md#phased-plan).
 
 ## Requirements
 - All statistics must be calculated from verified match data.
@@ -65,7 +66,7 @@ hosting dashboards. Real environment variables override `.env`.
 | `CRICSHEET_BASE_URL` | no (`https://cricsheet.org`) | Data source (HTTPS only) |
 | `DATA_RAW_DIR` | no (`data/raw`) | Downloaded archives and register files |
 | `DATA_PROCESSED_DIR` | no (`data/processed`) | Data-quality reports |
-| `IMPORT_FROM_DATE` | no (`2023-01-01`) | Default earliest match start date for imports |
+| `IMPORT_FROM_DATE` | no (`2000-01-01`) | Default earliest match start date for imports (pass `--from` to be explicit) |
 
 ## Backend setup (Windows, Git Bash or PowerShell)
 
@@ -151,17 +152,22 @@ database; `import` and `report` need `DATABASE_URL` and an up-to-date schema.
 ```bash
 python -m alembic upgrade head          # once, and after pulling new migrations
 python -m app.ingest download           # ~50 MB into data/raw/cricsheet/ (skips valid files)
-python -m app.ingest validate           # dry run: checks files + 2023+ matches, writes a report
-python -m app.ingest import             # loads matches starting 2023-01-01 or later
+python -m app.ingest validate --from 2000-01-01   # dry run: checks files + matches, writes a report
+python -m app.ingest import --from 2000-01-01     # loads every available match from 2000 onward
 python -m app.ingest report             # regenerate the report for the latest import run
+python -m app.services.similarity build # rebuild similar-player features (after every import)
+python -m app.services.stats.reconcile  # read-only consistency check of every imported match
 ```
+
+Pass `--from` explicitly: a `.env` that still sets `IMPORT_FROM_DATE=2023-01-01` (the Phase 3
+default) would otherwise limit the import to 2023 onward.
 
 Options (`validate` and `import`):
 
 | Option | Meaning |
 |---|---|
 | `--formats test,odi,t20i` | Limit formats (default: all three) |
-| `--from YYYY-MM-DD` | Earliest match **start** date (default `IMPORT_FROM_DATE`, 2023-01-01) |
+| `--from YYYY-MM-DD` | Earliest match **start** date (default `IMPORT_FROM_DATE`, 2000-01-01) |
 | `--to YYYY-MM-DD` | Latest match start date (default: none) |
 | `--all-dates` | No lower bound: the full history Cricsheet provides (~7,100 matches, ~4 M deliveries) |
 | `--force-reload` | (`import`) rewrite matches even if their file is unchanged |
@@ -175,6 +181,17 @@ matches whose source file changed (in place, same ID), and skips unchanged ones.
 loaded in its own transaction, so an invalid file or a failure in one match never affects other
 matches. Interrupted runs can simply be rerun. To widen the range later, run e.g.
 `python -m app.ingest import --from 2015-01-01`; existing matches are skipped.
+
+**Historical backfill (Phase 8, measured 2026-10-17 on a Windows laptop with 16 GB RAM).** The
+2000+ backfill added 4,491 matches (2,976,250 deliveries) to the 2,627 matches from 2023 onward,
+which were left untouched (same IDs, hashes and timestamps). The first attempt was stopped
+externally after 26.5 minutes when the *machine* ran low on memory (2,884 matches had been
+committed; that run is recorded as `failed` with an explanation); rerunning the same command
+finished the remaining 1,607 matches and skipped 5,511 unchanged ones in 19.6 minutes. The
+importer's own memory is flat at ~110–130 MB (measured per 50 matches over 753 historical ODIs),
+because each match is parsed, loaded in one transaction and released. If a run is interrupted
+for any reason, rerun the same command; committed matches are skipped. The database grew from
+239 MB to 900 MB (`deliveries` is 824 MB of that).
 
 **Recovery.** If the schema is behind, `import` refuses to run and tells you to run
 `python -m alembic upgrade head`. To rebuild the local database from scratch (destructive — only
@@ -252,9 +269,23 @@ curl "http://localhost:8000/api/v1/compare?player_a=ba607b88&player_b=a343262c&f
 curl "http://localhost:8000/api/v1/matches/1384429"
 ```
 
-Statistics reflect the imported Cricsheet matches (locally from 2023-01-01) and are not complete
+Statistics reflect the imported Cricsheet matches (requested from 2000-01-01; actual first match per format in `coverage`) and are not complete
 career records; responses include `coverage` and `source` (Cricsheet, ODC-BY 1.0). Unavailable
 rates are `null`. Unknown or repeated query parameters return 422.
+
+## Player similarity (Phase 8)
+
+The **Similar players** tab on a player profile (and
+`GET /api/v1/players/{id}/similar?format=odi`) lists the players whose recorded statistics are
+most alike in one format, within a compatible profile (batting, bowling or all-round), with the
+metrics that are closest and those that differ most. It uses standardised engine statistics,
+minimum samples, no imputed values, and a deterministic nearest-neighbour ranking; it is not a
+prediction and not a skill rating. Method and limitations:
+[docs/statistics-definitions.md §14](docs/statistics-definitions.md#14-player-similarity-phase-8).
+
+Features are stored in a rebuildable cache table (migration `0005`); rebuild after each import
+with `python -m app.services.similarity build` (about 3 minutes for all formats on the full data,
+peak ~225 MB). The API reports `features_stale: true` when matches were imported since.
 
 ## Accounts, favourites and saved comparisons (Phase 7)
 
@@ -328,8 +359,9 @@ Ball-by-ball data from [Cricsheet](https://cricsheet.org), licensed under the
 [Open Data Commons Attribution License 1.0](http://opendatacommons.org/licenses/by/1.0/).
 The same attribution is returned by `GET /api/v1` (`data_source`) for display on the website.
 
-Statistics cover only matches available in Cricsheet and imported locally (by default, matches
-starting 2023-01-01 or later). Cricsheet men's data starts around 2001, and matches involving
+Statistics cover only matches available in Cricsheet and imported locally (requested from
+2000-01-01; Cricsheet's men's data actually starts 2001-12-19 for Tests, 2002-06-27 for ODIs and
+2005-02-17 for T20Is, with gaps after that). Matches involving
 Afghanistan's men's team are currently withheld by Cricsheet, so figures may differ from
 official career records. This is **not** a complete record of all international cricket. Raw
 datasets are downloaded locally and are not stored in this repository.

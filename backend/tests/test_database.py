@@ -58,9 +58,11 @@ def test_upgrade_creates_schema(engine: Engine) -> None:
         "refresh_tokens",
         "favorite_players",
         "saved_comparisons",
+        "player_format_features",
+        "similarity_builds",
     } <= tables
     head = ScriptDirectory.from_config(_alembic_config(None)).get_current_head()
-    assert head == "0004"
+    assert head == "0005"
     with engine.connect() as connection:
         assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
             head

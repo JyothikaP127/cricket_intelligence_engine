@@ -13,6 +13,7 @@ from app.models.delivery import (
 from app.models.import_run import ImportIssue, ImportRun
 from app.models.match import Match, MatchAward, MatchOfficial, MatchPlayer, Team, Venue
 from app.models.people import Person, PersonAlias, PersonIdentifier
+from app.models.similarity import PlayerFormatFeatures, SimilarityBuild
 from app.models.user import (
     AuthAttempt,
     FavoritePlayer,
@@ -40,8 +41,10 @@ __all__ = [
     "Person",
     "PersonAlias",
     "PersonIdentifier",
+    "PlayerFormatFeatures",
     "RefreshToken",
     "SavedComparison",
+    "SimilarityBuild",
     "Team",
     "User",
     "UserSession",

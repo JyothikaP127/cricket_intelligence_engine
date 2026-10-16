@@ -347,3 +347,103 @@ def test_import_issue_rows_reference_their_run(engine: Engine) -> None:
                 )
             )
         assert conn.execute(select(Match)).first() is None
+
+
+def _snapshot(engine: Engine) -> dict[str, tuple]:
+    """source_match_id -> (row id, content hash, updated_at, delivery count)."""
+    with Session(engine) as conn:
+        rows = conn.execute(
+            text(
+                "SELECT m.source_match_id, m.id, m.content_sha256, m.updated_at, count(d.id) "
+                "FROM matches m LEFT JOIN innings i ON i.match_id = m.id "
+                "LEFT JOIN deliveries d ON d.innings_id = i.id GROUP BY m.id"
+            )
+        ).all()
+    return {r[0]: tuple(r[1:]) for r in rows}
+
+
+@pytest.mark.parametrize("fmt", list(MatchFormat))
+def test_historical_backfill_adds_older_matches_and_preserves_recent_ones(
+    engine: Engine, tmp_path, fmt: MatchFormat
+) -> None:
+    from datetime import date
+
+    raw = build_raw_dir(tmp_path, include_extra=True)
+    run_import(engine, raw, Selection([fmt], date(2023, 1, 1), None))
+    recent = _snapshot(engine)
+    assert (
+        recent
+        and count(engine, "SELECT count(*) FROM matches WHERE start_date < '2023-01-01'") == 0
+    )
+
+    _, stats = run_import(engine, raw, Selection([fmt], date(2000, 1, 1), None))
+    after = _snapshot(engine)
+    older = set(after) - set(recent)
+    assert older, f"the fixtures contain pre-2023 {fmt} matches"
+    assert stats.loaded["inserted"] == len(older)
+    assert stats.loaded["unchanged"] == len(recent)
+    assert {k: after[k] for k in recent} == recent  # same IDs, hashes, timestamps, deliveries
+    assert count(engine, "SELECT count(*) - count(DISTINCT source_match_id) FROM matches") == 0
+    assert count(engine, "SELECT min(start_date) < '2023-01-01' FROM matches") == 1
+
+    _, again = run_import(engine, raw, Selection([fmt], date(2000, 1, 1), None))
+    assert dict(again.loaded) == {"unchanged": len(after)}
+    assert _snapshot(engine) == after
+
+
+def test_interrupted_backfill_resumes_without_duplicates(
+    engine: Engine, tmp_path, monkeypatch
+) -> None:
+    from datetime import date
+
+    raw = build_raw_dir(tmp_path, include_extra=True)
+    run_import(engine, raw, Selection(list(MatchFormat), date(2023, 1, 1), None))
+    recent = _snapshot(engine)
+    original = load_module.MatchLoader._load
+    calls = {"n": 0}
+
+    def crash_after_two_inserts(self, match, *, force):
+        if match.start_date < date(2023, 1, 1):
+            calls["n"] += 1
+            if calls["n"] > 2:
+                raise KeyboardInterrupt  # e.g. the user stops the backfill part-way
+        return original(self, match, force=force)
+
+    monkeypatch.setattr(load_module.MatchLoader, "_load", crash_after_two_inserts)
+    with pytest.raises(KeyboardInterrupt):
+        run_import(engine, raw, Selection(list(MatchFormat), date(2000, 1, 1), None))
+    partial = _snapshot(engine)
+    assert len(partial) == len(recent) + 2
+    assert {k: partial[k] for k in recent} == recent
+    with Session(engine) as conn:
+        run = conn.execute(select(ImportRun).order_by(ImportRun.id.desc())).scalars().first()
+    assert run.status == "failed" and run.finished_at is not None
+
+    monkeypatch.setattr(load_module.MatchLoader, "_load", original)
+    _, resumed = run_import(engine, raw, Selection(list(MatchFormat), date(2000, 1, 1), None))
+    assert resumed.loaded["unchanged"] == len(recent) + 2
+    final = _snapshot(engine)
+    assert {k: final[k] for k in partial} == partial
+    assert count(engine, "SELECT count(*) - count(DISTINCT source_match_id) FROM matches") == 0
+
+
+def test_long_review_decisions_from_historical_files_load(engine: Engine, tmp_path) -> None:
+    """Older files record review decisions such as "technical failure" (17 characters)."""
+
+    def technical_failure(data: dict) -> None:
+        for innings in data["innings"]:
+            for over in innings["overs"]:
+                for delivery in over["deliveries"]:
+                    if "review" in delivery:
+                        delivery["review"]["decision"] = "technical failure"
+                        return
+        raise AssertionError("fixture has no review")
+
+    members = {f"{m}.json": fixture_bytes(m) for m in FIXTURE_IDS["t20s_male_json"]}
+    members["1187669.json"] = derived("1187669", technical_failure)
+    _, stats = run_import(engine, build_raw_dir(tmp_path, members={"t20s_male_json": members}), ALL)
+    assert not stats.rejected
+    assert (
+        count(engine, "SELECT count(*) FROM delivery_reviews WHERE decision = 'technical failure'")
+        == 1
+    )

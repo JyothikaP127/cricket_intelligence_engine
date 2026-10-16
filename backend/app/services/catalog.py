@@ -10,7 +10,16 @@ from typing import Any
 from sqlalchemy import Connection, func, or_, select, text
 from sqlalchemy.orm import aliased
 
-from app.models import Match, MatchPlayer, Person, PersonAlias, PersonIdentifier, Team, Venue
+from app.models import (
+    ImportRun,
+    Match,
+    MatchPlayer,
+    Person,
+    PersonAlias,
+    PersonIdentifier,
+    Team,
+    Venue,
+)
 
 PERSON_ID = re.compile(r"[0-9a-f]{8}")
 
@@ -405,6 +414,22 @@ def dataset_coverage(conn: Connection) -> list[dict]:
         ),
         key=lambda r: order.get(r["format"], 9),
     )
+
+
+def import_target_from(conn: Connection) -> date | None:
+    """Earliest start date requested by a completed import that selected matches (``None`` if
+    any such import had no lower bound, or there are none)."""
+    rows = conn.execute(
+        select(ImportRun.date_from).where(
+            ImportRun.command == "import",
+            ImportRun.status.in_(("succeeded", "completed_with_errors")),
+            ImportRun.matches_selected > 0,
+        )
+    ).scalars()
+    dates = list(rows)
+    if not dates or any(d is None for d in dates):
+        return None
+    return min(dates)
 
 
 def players_exist(conn: Connection, ids: list[str]) -> set[str]:

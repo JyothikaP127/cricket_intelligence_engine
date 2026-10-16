@@ -442,6 +442,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/players/{player_id}/similar": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Similar players in one format
+     * @description The most similar players to `player_id` in one format, with the metrics that make them
+     *     similar or different. Uses all imported matches of the format (no date filters).
+     */
+    get: operations["similar_players_api_v1_players__player_id__similar_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/players/{player_id}/splits/{by}": {
     parameters: {
       query?: never;
@@ -820,6 +841,11 @@ export interface components {
       dataset: components["schemas"]["FormatCoverage"][];
       /** Notes */
       notes: string[];
+      /**
+       * Requested From
+       * @description Earliest match start date requested by the imports (the target). The earliest date actually available per format is dataset[].first_match_date, which can be later because Cricsheet has no earlier ball-by-ball data. null = no lower bound was requested, or nothing has been imported.
+       */
+      requested_from?: string | null;
     };
     /** CoverageResponse */
     CoverageResponse: {
@@ -925,6 +951,24 @@ export interface components {
        */
       created: boolean;
       player: components["schemas"]["PlayerRef"];
+    };
+    /** FeatureSummary */
+    FeatureSummary: {
+      /** Higher Means */
+      higher_means: string;
+      /** Key */
+      key: string;
+      /** Label */
+      label: string;
+      /**
+       * Player Value
+       * @description null when it cannot be calculated
+       */
+      player_value: number | null;
+      /** Pool Mean */
+      pool_mean: number | null;
+      /** Pool Sd */
+      pool_sd: number | null;
     };
     /** FieldingStats */
     FieldingStats: {
@@ -1273,6 +1317,47 @@ export interface components {
       /** Strike Rate */
       strike_rate: number | null;
     };
+    /** MetricDifference */
+    MetricDifference: {
+      /** Key */
+      key: string;
+      /** Label */
+      label: string;
+      /** Player Value */
+      player_value: number;
+      /** Similar Player Value */
+      similar_player_value: number;
+      /**
+       * Z Difference
+       * @description Similar player's standardised value minus the player's, in pool SDs
+       */
+      z_difference: number;
+    };
+    /** MinimumSample */
+    MinimumSample: {
+      /**
+       * Batting Balls
+       * @description Balls faced (batting and all-round profiles)
+       */
+      batting_balls: number;
+      /**
+       * Bowling Balls
+       * @description Legal balls bowled (bowling and all-round profiles)
+       */
+      bowling_balls: number;
+      /**
+       * Dismissals
+       * @description Batting and all-round profiles
+       */
+      dismissals: number;
+      /** Innings */
+      innings: number;
+      /**
+       * Wickets
+       * @description Bowling and all-round profiles
+       */
+      wickets: number;
+    };
     /**
      * Order
      * @enum {string}
@@ -1387,6 +1472,11 @@ export interface components {
       results: components["schemas"]["FormatStats"][];
       source: components["schemas"]["DataSource"];
     };
+    /**
+     * Profile
+     * @enum {string}
+     */
+    Profile: "batting" | "bowling" | "allround";
     /** ReadinessChecks */
     ReadinessChecks: {
       database: components["schemas"]["DatabaseCheck"];
@@ -1489,6 +1579,116 @@ export interface components {
       /** Session Expires At */
       session_expires_at?: string | null;
       user: components["schemas"]["UserOut"];
+    };
+    /** SimilarPlayer */
+    SimilarPlayer: {
+      /**
+       * Closest Metrics
+       * @description Feature keys with the smallest gaps
+       */
+      closest_metrics: string[];
+      /**
+       * Cosine Similarity
+       * @description Direction agreement of the standardised profiles (-1..1); ignores magnitude
+       */
+      cosine_similarity: number | null;
+      /** Explanation */
+      explanation: string;
+      /**
+       * Largest Differences
+       * @description Feature keys with the largest gaps (only gaps of at least 0.5 SD)
+       */
+      largest_differences: string[];
+      /** Metrics */
+      metrics: components["schemas"]["MetricDifference"][];
+      player: components["schemas"]["PlayerRef"];
+      /** Rank */
+      rank: number;
+      /**
+       * Rms Difference
+       * @description Root-mean-square gap of standardised features, in pool standard deviations
+       */
+      rms_difference: number;
+      sample: components["schemas"]["SimilaritySample"];
+      /**
+       * Similarity Score
+       * @description 100 * exp(-rms_difference): 100 = identical standardised profile
+       */
+      similarity_score: number;
+    };
+    /** SimilarPlayersResponse */
+    SimilarPlayersResponse: {
+      /**
+       * Available Profiles
+       * @description Profiles for which the player meets the minimum sample in this format
+       */
+      available_profiles: ("batting" | "bowling" | "allround")[];
+      coverage: components["schemas"]["Coverage"];
+      /** Eligible */
+      eligible: boolean;
+      /** Features */
+      features: components["schemas"]["FeatureSummary"][];
+      /**
+       * Features Built At
+       * Format: date-time
+       */
+      features_built_at: string;
+      /**
+       * Features Stale
+       * @description True if matches were imported or removed since the features were built
+       */
+      features_stale: boolean;
+      /** Format */
+      format: string;
+      /** Interpretation */
+      interpretation: string;
+      /** Method */
+      method: string;
+      minimum_sample: components["schemas"]["MinimumSample"];
+      player: components["schemas"]["PlayerRef"];
+      /**
+       * Pool Size
+       * @description Eligible players in this format and profile
+       */
+      pool_size: number;
+      /**
+       * Profile
+       * @enum {string}
+       */
+      profile: "batting" | "bowling" | "allround";
+      /**
+       * Reasons
+       * @description Why the player is not eligible (empty if eligible)
+       */
+      reasons: string[];
+      /** Results */
+      results: components["schemas"]["SimilarPlayer"][];
+      sample: components["schemas"]["SimilaritySample"];
+      source: components["schemas"]["DataSource"];
+    };
+    /**
+     * SimilaritySample
+     * @description The player's sample in this format (all imported matches, no other filters).
+     */
+    SimilaritySample: {
+      /** Balls Faced */
+      balls_faced: number;
+      /** Batting Innings */
+      batting_innings: number;
+      /** Bowling Innings */
+      bowling_innings: number;
+      /** Catches */
+      catches: number;
+      /** Dismissals */
+      dismissals: number;
+      /** Legal Balls Bowled */
+      legal_balls_bowled: number;
+      /** Matches */
+      matches: number;
+      /** Stumpings */
+      stumpings: number;
+      /** Wickets */
+      wickets: number;
     };
     /**
      * SplitBy
@@ -3450,6 +3650,74 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["MatchHistoryResponse"];
+        };
+      };
+      /** @description Player or match not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Invalid or unknown parameter */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Internal error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Database unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  similar_players_api_v1_players__player_id__similar_get: {
+    parameters: {
+      query: {
+        /** @description test, odi or t20i (required) */
+        format: components["schemas"]["FormatName"];
+        /** @description batting, bowling or allround. Default: the player's main role in this format (if they qualify for both, the one with more balls faced or bowled). */
+        profile?: components["schemas"]["Profile"] | null;
+        /** @description Number of similar players */
+        limit?: number;
+        /** @description Raise the minimum innings (default 10 in every format; lower values are rejected because small samples make rates unreliable) */
+        min_innings?: number | null;
+      };
+      header?: never;
+      path: {
+        /** @description Cricsheet person ID */
+        player_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SimilarPlayersResponse"];
         };
       };
       /** @description Player or match not found */

@@ -6,7 +6,7 @@ Feature routers are included here with their own prefix, e.g.
 
 from fastapi import APIRouter, Depends
 
-from app.api.v1 import auth, compare, matches, me, meta, players
+from app.api.v1 import auth, compare, matches, me, meta, players, similarity
 from app.api.v1.params import strict_query_params
 from app.schemas.errors import ErrorResponse
 from app.schemas.meta import ApiInfo
@@ -35,6 +35,7 @@ router.add_api_route(
 )
 
 router.include_router(players.router)
+router.include_router(similarity.router)
 router.include_router(compare.router)
 router.include_router(matches.router)
 router.include_router(auth.router)

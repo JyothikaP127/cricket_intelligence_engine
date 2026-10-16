@@ -10,7 +10,8 @@ import type {
 import { api } from "../api/endpoints";
 import { FavoriteButton } from "../components/AccountActions";
 import { BattingFormChart, BowlingFormChart, SplitChart } from "../components/Charts";
-import { DateRangeFields, FormatSelect } from "../components/Filters";
+import { DateRangeFields, FormatSelect, coverageBounds } from "../components/Filters";
+import SimilarPlayers from "../components/SimilarPlayers";
 import {
   BattingPanel,
   BowlingPanel,
@@ -46,6 +47,7 @@ const TABS = [
   { id: "form", label: "Recent form" },
   { id: "history", label: "Match history" },
   { id: "splits", label: "Splits" },
+  { id: "similar", label: "Similar players" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -250,6 +252,7 @@ export default function PlayerPage() {
           from={from}
           to={to}
           error={rangeError}
+          bounds={coverageBounds(p.coverage, combined ? undefined : format)}
           onChange={(r) => update({ from: r.from, to: r.to })}
         />
       </section>
@@ -322,6 +325,8 @@ export default function PlayerPage() {
               params={params}
               setParams={setParams}
             />
+          ) : tab === "similar" ? (
+            <SimilarPlayers key={`${playerId}-${format}`} playerId={playerId} format={format} />
           ) : (
             <SplitsTab playerId={playerId} filters={filters} params={params} update={update} />
           )}

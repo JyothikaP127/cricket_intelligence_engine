@@ -48,6 +48,10 @@ OPENAPI_TAGS = [
     },
     {"name": "account", "description": "The logged-in user's favourites and saved comparisons."},
     {
+        "name": "similarity",
+        "description": "Explainable similar players within one format and profile.",
+    },
+    {
         "name": "matches",
         "description": "Match search, details and scorecards; team and venue "
         "IDs for filters; dataset coverage.",

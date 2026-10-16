@@ -49,7 +49,7 @@ All variables are documented in [`.env.example`](../.env.example).
 | `AUTH_COOKIE_DOMAIN` | empty (host-only) | Leave empty unless the API and frontend share a parent domain on purpose |
 | `AUTH_LOGIN_MAX_FAILURES`, `AUTH_LOGIN_IP_MAX_FAILURES`, `AUTH_LOGIN_WINDOW_MINUTES`, `AUTH_REGISTER_MAX_PER_HOUR` | 5, 30, 15, 10 | Rate limits |
 
-### Production requirements (Phase 8)
+### Production requirements (deployment phase)
 
 - Set a strong `JWT_SECRET` in the hosting provider (never in Git or a `VITE_*` variable).
 - HTTPS end to end; cookies are `Secure` automatically when `APP_ENV=production`.

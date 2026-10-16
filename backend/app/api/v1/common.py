@@ -47,20 +47,39 @@ def source() -> DataSource:
     return CRICSHEET
 
 
+FORMAT_NAMES = {"test": "Tests", "odi": "ODIs", "t20i": "T20Is"}
+
+
 def coverage(conn: Connection) -> Coverage:
     dataset = [
         FormatCoverage(**{**row, "format": api_format(row["format"])})
         for row in catalog.dataset_coverage(conn)
     ]
-    firsts = [d.first_match_date for d in dataset if d.first_match_date]
-    lasts = [d.last_match_date for d in dataset if d.last_match_date]
-    span = f"{min(firsts)} to {max(lasts)}" if firsts else "no matches imported"
-    notes = [
-        f"Statistics are computed only from the imported Cricsheet matches (match start dates "
-        f"{span}); they are not complete career records.",
-        *COVERAGE_NOTES,
+    requested_from = catalog.import_target_from(conn)
+    spans = [
+        f"{FORMAT_NAMES.get(d.format, d.format)} {d.first_match_date} to {d.last_match_date}"
+        for d in dataset
+        if d.first_match_date
     ]
-    return Coverage(dataset=dataset, notes=notes)
+    notes = [
+        "Statistics are computed only from the imported Cricsheet matches ("
+        + ("; ".join(spans) if spans else "no matches imported")
+        + "); they are not complete career records."
+    ]
+    if requested_from:
+        later = [d for d in dataset if d.first_match_date and d.first_match_date > requested_from]
+        if later:
+            notes.append(
+                f"Matches were requested from {requested_from} onward, but the earliest "
+                "imported match is later for "
+                + ", ".join(
+                    f"{FORMAT_NAMES.get(d.format, d.format)} ({d.first_match_date})" for d in later
+                )
+                + ": Cricsheet provides no earlier ball-by-ball data for those formats. Coverage "
+                "after those dates is also incomplete (some matches have no data file)."
+            )
+    notes.extend(COVERAGE_NOTES)
+    return Coverage(dataset=dataset, requested_from=requested_from, notes=notes)
 
 
 def pagination(page: int, page_size: int, total: int) -> Pagination:

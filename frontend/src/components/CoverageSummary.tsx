@@ -1,5 +1,5 @@
 import type { CoverageResponse } from "../api/endpoints";
-import { dateRange, formatLabel, int } from "../lib/format";
+import { date, dateRange, formatLabel, int } from "../lib/format";
 
 /** Imported matches per format, exactly as reported by GET /api/v1/coverage. */
 export default function CoverageSummary({ coverage }: { coverage: CoverageResponse["coverage"] }) {
@@ -16,7 +16,7 @@ export default function CoverageSummary({ coverage }: { coverage: CoverageRespon
               Matches
             </th>
             <th scope="col" className="py-2 font-semibold">
-              Match start dates
+              Earliest – latest match available
             </th>
           </tr>
         </thead>
@@ -32,6 +32,12 @@ export default function CoverageSummary({ coverage }: { coverage: CoverageRespon
           ))}
         </tbody>
       </table>
+      {coverage.requested_from && (
+        <p className="mt-2 text-xs text-slate-600">
+          Import target: matches from {date(coverage.requested_from)} onward. Where a format starts
+          later, Cricsheet has no earlier data for it.
+        </p>
+      )}
     </div>
   );
 }

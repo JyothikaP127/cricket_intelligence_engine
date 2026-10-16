@@ -1,6 +1,6 @@
 """Fielding credits (pure functions)."""
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 
 from app.services.stats.models import Ball, FieldingRecord
 
@@ -18,18 +18,41 @@ def fielding_record(
     - Fielding while on the field as a substitute is counted in the ``*_as_substitute`` fields
       and NOT in the player's own totals, because it happened in a match they were not playing.
     """
-    record = FieldingRecord()
+    records = fielding_records(balls, {player_id}, include_super_overs=include_super_overs)
+    return records.get(player_id, FieldingRecord())
+
+
+def fielding_records(
+    balls: Iterable[Ball],
+    players: Collection[str] | None = None,
+    *,
+    include_super_overs: bool = False,
+) -> dict[str, FieldingRecord]:
+    """Fielding records for every credited player (or only ``players``), same rules as
+    :func:`fielding_record`. Players with no fielding credit are absent from the result."""
+    wanted = None if players is None else set(players)
+    records: dict[str, FieldingRecord] = {}
+
+    def record_for(person_id: str | None) -> FieldingRecord | None:
+        if person_id is None or (wanted is not None and person_id not in wanted):
+            return None
+        if person_id not in records:
+            records[person_id] = FieldingRecord()
+        return records[person_id]
+
     for ball in balls:
         if ball.innings.is_super_over and not include_super_overs:
             continue
         for wicket in ball.wickets:
             if wicket.kind == "caught and bowled":
-                if ball.bowler_id == player_id:
+                record = record_for(ball.bowler_id)
+                if record is not None:
                     record.catches += 1
                     record.caught_and_bowled += 1
                 continue
             for fielder in wicket.fielders:
-                if fielder.person_id != player_id:
+                record = record_for(fielder.person_id)
+                if record is None:
                     continue
                 sub = fielder.is_substitute
                 if wicket.kind == "caught":
@@ -47,4 +70,4 @@ def fielding_record(
                         record.run_outs_as_substitute += 1
                     else:
                         record.run_out_involvements += 1
-    return record
+    return records

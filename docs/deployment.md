@@ -17,8 +17,11 @@ Avoided: **Render free Postgres** (free databases expire after about 30 days),
 
 ## Database size risk
 
-The full Test + ODI + T20I dataset is ~4.2 million deliveries, estimated at
-0.4–0.8 GB with indexes — possibly above Neon's free cap. Options, in order:
+Measured (Phase 8, 2026-10-17): the full available Test + ODI + T20I dataset is 7,118 matches and
+3.9 million deliveries, and the local database is **900 MB** (`deliveries` alone 824 MB with its
+indexes; 239 MB for the 2023+ subset). That is **above** Neon's free storage cap (0.5 GB at last
+check), so production needs one of the options below — a decision for the deployment phase.
+Options, in order:
 
 1. Compact schema: integer surrogate keys, `smallint` counters, no repeated
    text on delivery rows. Measure real size after the Phase 3 import.
@@ -44,7 +47,7 @@ provider's dashboard, never committed.
 | `ANTHROPIC_API_KEY` | Render | Phase 9 only |
 | `VITE_API_BASE_URL` | Vercel/Cloudflare | Public Render URL; **no secrets** in `VITE_*` |
 
-## Process (Phase 8)
+## Process (deployment phase)
 
 1. Create the Neon project; run Alembic migrations against it.
 2. Run the importer from a local machine against Neon (keeps the free

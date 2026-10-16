@@ -51,6 +51,13 @@ class Coverage(ApiModel):
     """What the statistics are based on. Not a complete career record."""
 
     dataset: list[FormatCoverage] = Field(description="Imported matches per format")
+    requested_from: date | None = Field(
+        default=None,
+        description="Earliest match start date requested by the imports (the target). The "
+        "earliest date actually available per format is dataset[].first_match_date, which can "
+        "be later because Cricsheet has no earlier ball-by-ball data. null = no lower bound was "
+        "requested, or nothing has been imported.",
+    )
     notes: list[str]
 
 

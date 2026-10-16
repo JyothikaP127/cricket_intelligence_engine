@@ -11,9 +11,19 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy import BigInteger, Connection, Select, and_, any_, bindparam, or_, select, union
+from sqlalchemy import (
+    CTE,
+    BigInteger,
+    Connection,
+    Select,
+    and_,
+    any_,
+    bindparam,
+    or_,
+    select,
+    union,
+)
 from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.orm import aliased
 
 from app.ingest.sources import MatchFormat
 from app.models import (
@@ -305,23 +315,38 @@ def player_balls(
             == any_(bindparam("scope_mids", list(match_ids), type_=ARRAY(BigInteger)))
         )
     scope = scope_stmt.scalar_subquery()
+
+    def player_rows(*columns, condition) -> CTE:
+        # MATERIALIZED makes PostgreSQL find the player's rows through the per-player index first
+        # and apply the format/date scope afterwards. Otherwise, for long careers, it scans every
+        # delivery of every innings in scope (about 30k pages for a 160-Test player) because the
+        # player's share of each innings is underestimated. The selected rows are identical.
+        return select(*columns).where(condition).distinct().cte().prefix_with("MATERIALIZED")
+
+    batted = player_rows(
+        Delivery.id, Delivery.innings_id, condition=Delivery.batter_id == person_id
+    )
+    at_other_end = player_rows(
+        Delivery.id, Delivery.innings_id, condition=Delivery.non_striker_id == person_id
+    )
+    overs = player_rows(
+        Delivery.innings_id, Delivery.over_number, condition=Delivery.bowler_id == person_id
+    )
     in_scope = Delivery.innings_id.in_(scope)
-    bowled = aliased(Delivery)
     ids = union(
-        select(Delivery.id).where(Delivery.batter_id == person_id, in_scope),
-        select(Delivery.id).where(Delivery.non_striker_id == person_id, in_scope),
+        select(batted.c.id).where(batted.c.innings_id.in_(scope)),
+        select(at_other_end.c.id).where(at_other_end.c.innings_id.in_(scope)),
         select(Wicket.delivery_id)
         .join(Delivery, Delivery.id == Wicket.delivery_id)
         .where(Wicket.player_out_id == person_id, in_scope),
         # Whole overs the player bowled (other bowlers' balls in a shared over matter for
         # maidens; they are not credited to this player).
         select(Delivery.id).join(
-            bowled,
+            overs,
             and_(
-                bowled.innings_id == Delivery.innings_id,
-                bowled.over_number == Delivery.over_number,
-                bowled.bowler_id == person_id,
-                bowled.innings_id.in_(scope),
+                overs.c.innings_id == Delivery.innings_id,
+                overs.c.over_number == Delivery.over_number,
+                overs.c.innings_id.in_(scope),
             ),
         ),
         select(Wicket.delivery_id)

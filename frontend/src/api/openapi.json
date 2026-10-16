@@ -940,6 +940,19 @@
             },
             "title": "Notes",
             "type": "array"
+          },
+          "requested_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Earliest match start date requested by the imports (the target). The earliest date actually available per format is dataset[].first_match_date, which can be later because Cricsheet has no earlier ball-by-ball data. null = no lower bound was requested, or nothing has been imported.",
+            "title": "Requested From"
           }
         },
         "required": [
@@ -1234,6 +1247,66 @@
           "created"
         ],
         "title": "FavoriteResult",
+        "type": "object"
+      },
+      "FeatureSummary": {
+        "properties": {
+          "higher_means": {
+            "title": "Higher Means",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "player_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when it cannot be calculated",
+            "title": "Player Value"
+          },
+          "pool_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool Mean"
+          },
+          "pool_sd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool Sd"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "player_value",
+          "pool_mean",
+          "pool_sd",
+          "higher_means"
+        ],
+        "title": "FeatureSummary",
         "type": "object"
       },
       "FieldingStats": {
@@ -2327,6 +2400,77 @@
         "title": "MatchupStats",
         "type": "object"
       },
+      "MetricDifference": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "player_value": {
+            "title": "Player Value",
+            "type": "number"
+          },
+          "similar_player_value": {
+            "title": "Similar Player Value",
+            "type": "number"
+          },
+          "z_difference": {
+            "description": "Similar player's standardised value minus the player's, in pool SDs",
+            "title": "Z Difference",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "player_value",
+          "similar_player_value",
+          "z_difference"
+        ],
+        "title": "MetricDifference",
+        "type": "object"
+      },
+      "MinimumSample": {
+        "properties": {
+          "batting_balls": {
+            "description": "Balls faced (batting and all-round profiles)",
+            "title": "Batting Balls",
+            "type": "integer"
+          },
+          "bowling_balls": {
+            "description": "Legal balls bowled (bowling and all-round profiles)",
+            "title": "Bowling Balls",
+            "type": "integer"
+          },
+          "dismissals": {
+            "description": "Batting and all-round profiles",
+            "title": "Dismissals",
+            "type": "integer"
+          },
+          "innings": {
+            "title": "Innings",
+            "type": "integer"
+          },
+          "wickets": {
+            "description": "Bowling and all-round profiles",
+            "title": "Wickets",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "innings",
+          "batting_balls",
+          "dismissals",
+          "bowling_balls",
+          "wickets"
+        ],
+        "title": "MinimumSample",
+        "type": "object"
+      },
       "Order": {
         "enum": [
           "newest_first",
@@ -2587,6 +2731,15 @@
         ],
         "title": "PlayerStatsResponse",
         "type": "object"
+      },
+      "Profile": {
+        "enum": [
+          "batting",
+          "bowling",
+          "allround"
+        ],
+        "title": "Profile",
+        "type": "string"
       },
       "ReadinessChecks": {
         "properties": {
@@ -2877,6 +3030,252 @@
           "csrf_token"
         ],
         "title": "SessionResponse",
+        "type": "object"
+      },
+      "SimilarPlayer": {
+        "properties": {
+          "closest_metrics": {
+            "description": "Feature keys with the smallest gaps",
+            "items": {
+              "type": "string"
+            },
+            "title": "Closest Metrics",
+            "type": "array"
+          },
+          "cosine_similarity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Direction agreement of the standardised profiles (-1..1); ignores magnitude",
+            "title": "Cosine Similarity"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "largest_differences": {
+            "description": "Feature keys with the largest gaps (only gaps of at least 0.5 SD)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Largest Differences",
+            "type": "array"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricDifference"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "player": {
+            "$ref": "#/components/schemas/PlayerRef"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "rms_difference": {
+            "description": "Root-mean-square gap of standardised features, in pool standard deviations",
+            "title": "Rms Difference",
+            "type": "number"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/SimilaritySample"
+          },
+          "similarity_score": {
+            "description": "100 * exp(-rms_difference): 100 = identical standardised profile",
+            "title": "Similarity Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rank",
+          "player",
+          "similarity_score",
+          "rms_difference",
+          "cosine_similarity",
+          "sample",
+          "metrics",
+          "closest_metrics",
+          "largest_differences",
+          "explanation"
+        ],
+        "title": "SimilarPlayer",
+        "type": "object"
+      },
+      "SimilarPlayersResponse": {
+        "properties": {
+          "available_profiles": {
+            "description": "Profiles for which the player meets the minimum sample in this format",
+            "items": {
+              "enum": [
+                "batting",
+                "bowling",
+                "allround"
+              ],
+              "type": "string"
+            },
+            "title": "Available Profiles",
+            "type": "array"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "boolean"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureSummary"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "features_built_at": {
+            "format": "date-time",
+            "title": "Features Built At",
+            "type": "string"
+          },
+          "features_stale": {
+            "description": "True if matches were imported or removed since the features were built",
+            "title": "Features Stale",
+            "type": "boolean"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "interpretation": {
+            "title": "Interpretation",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "minimum_sample": {
+            "$ref": "#/components/schemas/MinimumSample"
+          },
+          "player": {
+            "$ref": "#/components/schemas/PlayerRef"
+          },
+          "pool_size": {
+            "description": "Eligible players in this format and profile",
+            "title": "Pool Size",
+            "type": "integer"
+          },
+          "profile": {
+            "enum": [
+              "batting",
+              "bowling",
+              "allround"
+            ],
+            "title": "Profile",
+            "type": "string"
+          },
+          "reasons": {
+            "description": "Why the player is not eligible (empty if eligible)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/SimilarPlayer"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/SimilaritySample"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DataSource"
+          }
+        },
+        "required": [
+          "player",
+          "format",
+          "profile",
+          "available_profiles",
+          "eligible",
+          "reasons",
+          "sample",
+          "minimum_sample",
+          "pool_size",
+          "features",
+          "results",
+          "method",
+          "interpretation",
+          "features_built_at",
+          "features_stale",
+          "coverage",
+          "source"
+        ],
+        "title": "SimilarPlayersResponse",
+        "type": "object"
+      },
+      "SimilaritySample": {
+        "description": "The player's sample in this format (all imported matches, no other filters).",
+        "properties": {
+          "balls_faced": {
+            "title": "Balls Faced",
+            "type": "integer"
+          },
+          "batting_innings": {
+            "title": "Batting Innings",
+            "type": "integer"
+          },
+          "bowling_innings": {
+            "title": "Bowling Innings",
+            "type": "integer"
+          },
+          "catches": {
+            "title": "Catches",
+            "type": "integer"
+          },
+          "dismissals": {
+            "title": "Dismissals",
+            "type": "integer"
+          },
+          "legal_balls_bowled": {
+            "title": "Legal Balls Bowled",
+            "type": "integer"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          },
+          "stumpings": {
+            "title": "Stumpings",
+            "type": "integer"
+          },
+          "wickets": {
+            "title": "Wickets",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "matches",
+          "batting_innings",
+          "balls_faced",
+          "dismissals",
+          "bowling_innings",
+          "legal_balls_bowled",
+          "wickets",
+          "catches",
+          "stumpings"
+        ],
+        "title": "SimilaritySample",
         "type": "object"
       },
       "SplitBy": {
@@ -6088,6 +6487,147 @@
         ]
       }
     },
+    "/api/v1/players/{player_id}/similar": {
+      "get": {
+        "description": "The most similar players to `player_id` in one format, with the metrics that make them\nsimilar or different. Uses all imported matches of the format (no date filters).",
+        "operationId": "similar_players_api_v1_players__player_id__similar_get",
+        "parameters": [
+          {
+            "description": "Cricsheet person ID",
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "description": "Cricsheet person ID",
+              "examples": [
+                "ba607b88"
+              ],
+              "pattern": "^[0-9a-f]{8}$",
+              "title": "Player Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "test, odi or t20i (required)",
+            "in": "query",
+            "name": "format",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/FormatName",
+              "description": "test, odi or t20i (required)"
+            }
+          },
+          {
+            "description": "batting, bowling or allround. Default: the player's main role in this format (if they qualify for both, the one with more balls faced or bowled).",
+            "in": "query",
+            "name": "profile",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Profile"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "batting, bowling or allround. Default: the player's main role in this format (if they qualify for both, the one with more balls faced or bowled).",
+              "title": "Profile"
+            }
+          },
+          {
+            "description": "Number of similar players",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Number of similar players",
+              "maximum": 25,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Raise the minimum innings (default 10 in every format; lower values are rejected because small samples make rates unreliable)",
+            "in": "query",
+            "name": "min_innings",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Raise the minimum innings (default 10 in every format; lower values are rejected because small samples make rates unreliable)",
+              "title": "Min Innings"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarPlayersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Player or match not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid or unknown parameter"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Database unavailable"
+          }
+        },
+        "summary": "Similar players in one format",
+        "tags": [
+          "similarity"
+        ]
+      }
+    },
     "/api/v1/players/{player_id}/splits/{by}": {
       "get": {
         "description": "Batting and bowling grouped by `opponent`, `venue`, `innings`, `year` or `phase` for\none format. Phases: ODI 1-10/11-40/41-50, T20I 1-6/7-15/16-20 (over numbers); not\navailable for Tests (`available: false`).",
@@ -6791,6 +7331,10 @@
     {
       "description": "The logged-in user's favourites and saved comparisons.",
       "name": "account"
+    },
+    {
+      "description": "Explainable similar players within one format and profile.",
+      "name": "similarity"
     },
     {
       "description": "Match search, details and scorecards; team and venue IDs for filters; dataset coverage.",

@@ -67,7 +67,7 @@ class Settings(BaseSettings):
     data_raw_dir: Path = Path("data/raw")
     data_processed_dir: Path = Path("data/processed")
     # Default lower bound (match start date) for validate/import; the CLI can widen it.
-    import_from_date: date = date(2023, 1, 1)
+    import_from_date: date = date(2000, 1, 1)
 
     # --- Authentication (Phase 7) -------------------------------------------------------------
     # Signs short-lived access tokens (HS256). Required (>= 32 characters) in production. In

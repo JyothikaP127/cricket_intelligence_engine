@@ -29,7 +29,9 @@ Build Cricket Intelligence, a full-stack cricket analytics application.
   each with `team_type "international"` and `gender "male"`. `IT20` means
   non-official T20 internationals and is excluded; club T20 is excluded.
 - Players are keyed by Cricsheet registry ID, never by name.
-- Local development imports matches from 2023-01-01 onward (match start date).
+- Local development imports matches from 2000-01-01 onward (match start date; pass `--from 2000-01-01`
+  explicitly). Cricsheet data starts 2001-12-19 (Test), 2002-06-27 (ODI), 2005-02-17 (T20I).
+  After each import run `python -m app.services.similarity build`.
 - Ingestion lives in `backend/app/ingest/` (`python -m app.ingest download|validate|import|report`).
   Imports are idempotent and per-match transactional; never edit imported data by hand.
 - Statistic definitions live in `docs/statistics-definitions.md`; update it

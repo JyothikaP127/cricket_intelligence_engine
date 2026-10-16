@@ -164,7 +164,7 @@ class DeliveryReview(Base):
     batter_id: Mapped[str | None] = mapped_column(ForeignKey("people.id"))
     batter_name: Mapped[str] = mapped_column(Text)
     umpire_name: Mapped[str | None] = mapped_column(Text)
-    decision: Mapped[str] = mapped_column(String(16))
+    decision: Mapped[str] = mapped_column(String(32))  # e.g. "technical failure"
     review_type: Mapped[str | None] = mapped_column(String(16))
     umpires_call: Mapped[bool | None] = mapped_column(Boolean)
 

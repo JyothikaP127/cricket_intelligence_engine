@@ -273,6 +273,8 @@ Test player (13,953 relevant deliveries) needs about 0.34 s of Python CPU per `p
 the pure calculations themselves take 0.06 s. Wall time was 2–4 s, mostly database time and
 contention from OneDrive syncing the project folder; a T20I player with no data returns in about
 0.4 s. Phase 5 can add caching or per-innings summary tables if the API needs lower latency.
+With the 2000+ data (Phase 8) the longest careers need 2–5 s per unfiltered request; see
+api.md "Performance" for current figures and the index-first delivery lookup added in Phase 8.
 
 ### Verification
 
@@ -348,6 +350,25 @@ frontend/
   client, null rendering, debounced/stale search, shared comparison parameters, filters,
   pagination, scorecards, error/empty states.
 
+## Historical data and player similarity (Phase 8)
+
+- **Backfill.** No schema change was needed: the Phase 3 importer already selects matches by
+  start date, loads each match in its own transaction, skips files whose SHA-256 is unchanged and
+  keeps row IDs on updates. `python -m app.ingest import --from 2000-01-01` adds the older
+  matches next to the existing ones; an interrupted run is resumed by running it again.
+  `IMPORT_FROM_DATE` now defaults to 2000-01-01.
+- **Coverage metadata.** `Coverage.requested_from` (from completed `import_runs`) is reported next
+  to the actual first/last match per format, so the target date is never mistaken for coverage.
+- **Similarity (migration `0005`).** `player_format_features` holds raw per-player, per-format
+  counts and `similarity_builds` records when each format was built and from how many matches.
+  The table is a rebuildable cache: `python -m app.services.similarity build` streams matches in
+  chunks of about 80k deliveries (40 Tests, 100 ODIs or 200 T20Is; peak ~225 MB, about 3 minutes
+  for all formats) through the engine's pure functions (so counts equal the statistics pages) and
+  replaces a format's rows in one transaction. Requests read a few thousand rows and score them
+  in Python (`model.py`, pure and unit-tested); the API flags stale features when the match count
+  has changed since the build. Computing features per request was rejected: it would mean
+  processing millions of deliveries per call.
+
 ## Accounts (Phase 7)
 
 Full design and limitations: [security.md](security.md).
@@ -388,5 +409,5 @@ Full design and limitations: [security.md](security.md).
 | 5 | Statistics API: search, profiles, stats, history, form, splits, shared-filter comparison, matchups, matches ✅ |
 | 6 | Frontend: home, player search/profiles, comparison, matches/scorecards, coverage ✅ |
 | 7 | Accounts (Argon2id, cookie sessions, CSRF, rate limits), favourites, saved comparisons ✅ |
-| 8 | Production deployment and production-sized import |
-| 9 | AI assistant |
+| 8 | Historical backfill (2000 target; Cricsheet data from 2001/2002/2005), coverage metadata, explainable player similarity ✅ |
+| Later | Production deployment; AI assistant (order to be confirmed) |

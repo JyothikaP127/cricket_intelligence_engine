@@ -97,6 +97,18 @@ export const api = {
     signal?: Signal,
   ) => apiGet<RecentFormResponse>(`/players/${encodeURIComponent(id)}/form`, { ...params }, signal),
 
+  /** Similar players in one format (all imported matches of that format; no date filters). */
+  similarPlayers: (
+    id: string,
+    params: { format: ApiFormat; profile?: SimilarityProfile; limit?: number },
+    signal?: Signal,
+  ) =>
+    apiGet<SimilarPlayersResponse>(
+      `/players/${encodeURIComponent(id)}/similar`,
+      { ...params },
+      signal,
+    ),
+
   playerSplits: (id: string, by: SplitBy, filters: StatsFilters, signal?: Signal) =>
     apiGet<SplitsResponse>(
       `/players/${encodeURIComponent(id)}/splits/${by}`,
@@ -205,3 +217,9 @@ export const me = {
     authRequest<SavedComparison>("PATCH", `/me/comparisons/${id}`, { body: changes }),
   deleteComparison: (id: number) => authRequest<void>("DELETE", `/me/comparisons/${id}`),
 };
+
+// --- similarity (Phase 8) -----------------------------------------------------------------------
+
+export type SimilarPlayersResponse = S["SimilarPlayersResponse"];
+export type SimilarPlayer = S["SimilarPlayer"];
+export type SimilarityProfile = SimilarPlayersResponse["profile"];

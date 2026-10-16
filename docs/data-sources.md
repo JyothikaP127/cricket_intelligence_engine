@@ -128,20 +128,34 @@ Field mapping (source → table.column):
 
 ## 6. Coverage and limitations
 
-1. **Not all historical international cricket.** Cricsheet men's data starts around **2001**;
-   careers that began earlier are only partly covered, so totals differ from official records.
-   Every statistic must state the matches and date range it is based on.
+1. **Not all historical international cricket.** Imports request matches from **2000-01-01**,
+   but Cricsheet's men's archives start later: the earliest match is **2001-12-19** (Test),
+   **2002-06-27** (ODI) and **2005-02-17** (T20I) — Cricsheet's coverage page lists "earliest
+   provided" as Dec 2001, Jun 2002 and Feb 2005. Later years are not complete either (e.g. only
+   3 ODIs from 2002 and 1 Test from 2001; some matches have no data file). Careers that began
+   earlier are only partly covered, so totals differ from official records. Every statistic must
+   state the matches and date range it is based on; the API reports the requested target
+   (`coverage.requested_from`) separately from the actual dates per format.
 2. **Withheld Afghanistan matches.** Since 14 November 2024 Cricsheet withholds matches involving
    Afghanistan's men's team or played in the Afghanistan Premier League (archive READMEs on
    2026-10-16: 14 Tests, 159 ODIs, 163 T20Is). Afghanistan players' records, and opponents'
    records against Afghanistan, are incomplete. The UI must say so.
-3. **Selected date range only.** Local development imports matches whose **start date** is on or
-   after **2023-01-01** (`IMPORT_FROM_DATE`). The current local database holds 2,627 matches:
-   143 Tests (2023-01-02 → 2026-10-09), 481 ODIs (2023-01-09 → 2026-10-13) and 2,003 T20Is
-   (2023-01-03 → 2026-10-14), with 941,697 deliveries. A wider range can be imported later (§7).
-4. **Optional metadata gaps** in the 2023+ data (see the report for current numbers):
-   player of the match missing for 17 ODIs and 152 T20Is; umpires missing for 185 T20Is; city
-   missing for 3 T20Is; venue registry IDs present only for matches in 1.3.0 files.
+3. **Imported range.** Matches whose **start date** is on or after **2000-01-01**
+   (`IMPORT_FROM_DATE`; before Phase 8 the default was 2023-01-01). The local database
+   (import runs #4–#5, 2026-10-17) holds **7,118 matches** and **3,917,947 deliveries**:
+
+   | Format | Matches | First match | Last match | Deliveries |
+   |---|---|---|---|---|
+   | Test | 896 | 2001-12-19 | 2026-10-09 | 1,724,856 |
+   | ODI | 2,596 | 2002-06-27 | 2026-10-13 | 1,377,050 |
+   | T20I | 3,626 | 2005-02-17 | 2026-10-14 | 816,041 |
+
+   That is every match in the three archives except one rejected T20I (§8). 5,502 different
+   players appear in match squads (18,651 people in the register).
+4. **Optional metadata gaps** (matches with no value, from the import report): city missing for
+   98 Tests, 281 ODIs, 123 T20Is; player of the match missing for 10 Tests, 147 ODIs, 316 T20Is;
+   umpires missing for 254 T20Is; event name missing for 8 Tests, 14 ODIs, 62 T20Is; venue
+   registry IDs are present only in newer (1.3.0) files.
 5. **No session, ball-tracking, fielding-position or shot data.** Test "phases" by session are
    not available.
 6. **Unknown enum values** (new match types, dismissal kinds, methods) are accepted where they
@@ -156,8 +170,8 @@ All commands run from `backend/` with the virtual environment active and `DATABA
 python -m app.ingest download                      # missing/invalid files only
 python -m app.ingest download --update             # conditional re-download if Cricsheet changed
 python -m app.ingest download --force              # always re-download
-python -m app.ingest validate                      # 2023-01-01 onward, no database needed
-python -m app.ingest import                        # 2023-01-01 onward (idempotent)
+python -m app.ingest validate --from 2000-01-01    # no database needed
+python -m app.ingest import --from 2000-01-01      # idempotent; rerun to resume after any stop
 python -m app.ingest import --formats test,odi --from 2019-01-01 --to 2022-12-31
 python -m app.ingest import --all-dates            # full available history
 python -m app.ingest report [--run-id N]           # regenerate a data-quality report
@@ -165,6 +179,8 @@ python -m app.ingest report [--run-id N]           # regenerate a data-quality r
 
 The date rule is: a match is selected when its **start date** (`info.dates[0]`) is inside the
 inclusive range, so a Test starting 2022-12-31 and ending in 2023 is not in a 2023+ import.
+No match in the current archives starts before 2000-01-01, so `--from 2000-01-01` and
+`--all-dates` select the same matches today.
 
 ## 8. Data-quality report
 
@@ -196,3 +212,29 @@ How to read it:
 First 2023+ import (run #3, 2026-10-16): 2,627 matches selected, 0 rejected, 0 errors,
 29 warnings (21 undocumented dismissal kinds, 7 balls with two wickets, 1 `timed out` dismissal of
 a player who was not at the crease — all genuine source records). All integrity checks are 0.
+
+Historical backfill (runs #4–#5, 2026-10-17; report `import_run_5.md`): 7,118 matches selected
+from 7,119 archive files, 1 rejected, 0 load failures after the fix below. Run #4 was stopped
+externally (host low on memory) after committing 2,884 matches and is recorded as `failed` with
+an explanation; run #5 inserted the remaining 1,607 and found 5,511 unchanged. All integrity
+checks are 0. Findings (all stored exactly as supplied unless rejected):
+
+| Finding | Count | Notes |
+|---|---|---|
+| `player_in_both_teams` (error → rejected) | 1 | T20I **1229824** (Isle of Man v Guernsey, 2020-08-21): "J Butler" (`efcb778e`) is listed in both squads; one J Butler bats for Guernsey and one bowls for Isle of Man, including to "himself" on 8 balls (the 8 `same_player_two_roles` warnings). Almost certainly two people sharing one registry ID; it cannot be split without inventing an identity, so the match is not imported. **Unresolved.** |
+| `undocumented_wicket_kind` | 30 | `retired not out` / `retired out`, handled per the Laws (statistics-definitions §3) |
+| `overs_limit_above_format_standard` | 11 | T20Is whose `info.overs` is 50 although no innings goes past over 20 (e.g. 894293, 1213874–5, 1473145–7, 1448360/2, 1552895–7): a metadata error in the source; ball-by-ball data is a normal T20I |
+| `batter_runs_above_six` | 8 | 7 or 8 runs off one ball (overthrows), genuine |
+| `multiple_wickets_one_ball` | 8 | e.g. a run out plus another dismissal on one delivery |
+| `player_out_not_at_crease` | 1 | ODI 1384429: Angelo Mathews *timed out* (correct) |
+| `over_too_many_legal_balls` | 1 | an umpire's miscount not flagged in the source |
+
+**Importer fix found by the backfill.** ODI 1185312 (South Africa v England, 2020-02-09) records a
+review decision `"technical failure"` (17 characters), longer than the `VARCHAR(16)` column, so it
+failed to load (rolled back on its own). Migration `0005` widens
+`delivery_reviews.decision` to 32 characters; every other short text column was checked against
+all 7,119 archive files and has room. The match now loads normally.
+
+**Reconciliation** (`python -m app.services.stats.reconcile`, 2026-10-17, 186 s): all internal
+checks pass for 7,118 matches and 15,729 innings. Two source discrepancies remain (both T20Is,
+both already known, data not altered; see statistics-definitions §12).

@@ -6,8 +6,8 @@ read-only `GET`s returning JSON; only the [account endpoints](#accounts) (`/auth
 change data, and they require a session.
 
 Statistics come from the imported **Cricsheet** ball-by-ball data (men's international Test, ODI
-and T20I; locally matches starting **2023-01-01 or later**). They are **not complete career
-records**. Every statistics response includes `coverage` (imported matches per format with first
+and T20I; imported with a target start date of **2000-01-01**, but Cricsheet's data starts later
+for each format — see `coverage`). They are **not complete career records**. Every statistics response includes `coverage` (imported matches per format with first
 and last start dates, plus known gaps such as the withheld Afghanistan matches) and `source`
 (Cricsheet attribution and the ODC-BY 1.0 licence link). Definitions of every number:
 [statistics-definitions.md](statistics-definitions.md).
@@ -16,7 +16,7 @@ and last start dates, plus known gaps such as the withheld Afghanistan matches) 
 
 | Topic | Rule |
 |---|---|
-| Player IDs | Stable 8-character Cricsheet IDs (e.g. `ba607b88`). Names are not unique (25 short names are shared by different players in the 2023+ data), so always use `id` |
+| Player IDs | Stable 8-character Cricsheet IDs (e.g. `ba607b88`). Names are not unique (48 short names are shared by different players in the imported 2000+ data), so always use `id` |
 | Match IDs | Cricsheet match IDs (e.g. `1384429`) |
 | Team / venue IDs | Integer IDs of this database; look them up with `/teams` and `/venues` |
 | `format` | `test`, `odi` or `t20i` (lower case; anything else is 422) |
@@ -44,7 +44,7 @@ send your own `X-Request-ID` to correlate):
 | 409 | `email_taken`, `limit_reached` (accounts only) |
 | 422 | `validation_error` (bad type/enum/range; `details` lists `loc`, `msg`, `type`), `unknown_parameter`, `repeated_parameter`, `invalid_date_range`, `format_required`, `invalid_filter`, `unknown_team`, `unknown_venue`, `same_player`, `phase_not_available`, `invalid_query`, `weak_password` (`details` lists each rule broken) |
 | 429 | `too_many_attempts` (login/registration rate limit; `Retry-After` header in seconds) |
-| 503 | `database_unavailable` (connection failure; no driver details are returned), `database_not_configured` |
+| 503 | `database_unavailable` (connection failure; no driver details are returned), `database_not_configured`, `similarity_unavailable` (similarity features not built yet) |
 | 500 | `internal_error` (details only in server logs) |
 
 ## Endpoints
@@ -106,6 +106,39 @@ not bat, not a score of 0).
 have `key` (team/venue ID, innings number, year or phase), `label` and `batting` / `bowling`.
 Phases are fixed over ranges: ODI 1–10 / 11–40 / 41–50, T20I 1–6 / 7–15 / 16–20. For Tests
 `available` is `false` with a `note` (phases are not defined).
+
+### Similar players
+
+`GET /players/{player_id}/similar?format=odi` — the most similar players in one format, with an
+explanation of which metrics are close and which differ. Method and limitations:
+[statistics-definitions.md §14](statistics-definitions.md#14-player-similarity-phase-8).
+
+| Parameter | Rules |
+|---|---|
+| `format` | Required: `test`, `odi` or `t20i` |
+| `profile` | `batting`, `bowling` or `allround`. Default: the player's main role in that format (if they meet both minimums, whichever has more balls faced or bowled) |
+| `limit` | 1–25 (default 10) |
+| `min_innings` | Optional; raises the innings minimum (values below the default of 10 → 422 `invalid_filter`) |
+
+The response contains `player`, `format`, `profile`, `available_profiles` (profiles the player
+qualifies for), `eligible` and `reasons` (why not, e.g. "4 batting innings (minimum 10)"),
+`sample`, `minimum_sample`, `pool_size`, `features` (the player's value, pool mean and SD for each
+feature), `results` and `method`/`interpretation` text. Each result has `rank`, `player`,
+`similarity_score` (0–100), `rms_difference`, `cosine_similarity`, `sample`, `metrics` (both
+players' values and the gap in SDs), `closest_metrics`, `largest_differences` and a plain-language
+`explanation`. `features_built_at` and `features_stale` say when the derived features were built
+and whether matches were imported since. All imported matches of the format are used (no date
+filters).
+
+```text
+GET /api/v1/players/ba607b88/similar?format=odi&limit=3
+→ {"profile": "batting", "eligible": true, "pool_size": …, "results": [
+     {"rank": 1, "player": {"id": "…", "name": "…"}, "similarity_score": …, "rms_difference": …,
+      "explanation": "Closest on … Largest gap: …", …}, …]}
+```
+
+A player below the minimum sample gets `200` with `eligible: false`, `reasons`, and
+`results: []` (never invented neighbours). Unknown player → 404 `player_not_found`.
 
 ### Comparison and matchups
 
@@ -205,20 +238,37 @@ is 409 `limit_reached`; a missing/expired/revoked session is 401 (refresh once, 
 
 ### Meta and health
 
+`GET /coverage` returns `coverage` with `dataset` (per format: matches, `first_match_date`,
+`last_match_date` — the dates actually available), `requested_from` (the import target date,
+which can be earlier than any available match) and `notes`.
+
 `GET /api/v1` returns the API version and `data_source` (Cricsheet attribution); `GET /health`
 and `GET /health/ready` are unchanged from Phase 2.
 
 ## Performance
 
-Measured on the local 2023+ database (2,627 matches, 941,697 deliveries), warm, median of three:
+Measured on the local 2000+ database (7,118 matches, 3.9 M deliveries, 900 MB; PostgreSQL 18 with
+the default 128 MB `shared_buffers`, Windows laptop under memory pressure), warm, median of three,
+2026-10-17:
 
 | Request | Time |
 |---|---|
-| search, profile, matchup, match list (100 rows), match detail | 0.01–0.06 s |
-| `/stats?format=test` for the heaviest Test player | ~0.5 s |
-| `/stats` (all three formats) for the same player | ~1.3 s |
-| `/compare` (two Test players) | ~1.1 s |
-| `/matches` history page (20 items), `/form` | 0.2–0.3 s |
+| search, profile, match list (100 rows), coverage | 0.01–0.06 s |
+| `/similar` (any format; largest pool 1,211 T20I batters) | 0.03–0.19 s |
+| `/matches` history page (20 items), `/form` | 0.2–0.4 s |
+| any player with a date range of a few seasons (e.g. Kohli ODIs 2008–09) | ~0.2 s |
+| `/stats?format=test` for the longest Test career (Root, 169 Tests) | ~2.3 s |
+| `/stats?format=odi` for Kohli (314 ODIs) | ~2.5 s |
+| `/compare` Root v Kohli (Tests, no date filter) | ~3.6 s |
+| `/stats` all three formats for Root | ~5.2 s |
+
+The 2023+ database answered the heaviest requests in 0.5–1.3 s. With full careers a player can
+need 30,000–60,000 deliveries per request (balls faced, at the non-striker's end, overs bowled,
+fielding). Phase 8 changed the delivery lookup to use the per-player indexes first (it previously
+scanned every delivery of every innings in scope; Root's Test stats took 5.3 s and the comparison
+9.9 s before the change; results are identical). The remaining cost is reading and processing
+those scattered deliveries per request; pre-aggregated per-innings tables would remove it and are
+a candidate for a later phase. A larger `shared_buffers` also helps on machines with spare memory.
 
 Every endpoint issues a fixed, small number of queries regardless of page size or innings count
 (tested). Player search scans the 26.5k-row alias table (~20 ms); listing and match lookups use
