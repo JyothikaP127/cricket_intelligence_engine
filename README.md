@@ -6,9 +6,10 @@ head-to-head analysis, match exploration, favorites, and an AI assistant.
 Initial formats: men's international **Test**, **ODI** and **T20I**, kept
 separate throughout the application.
 
-> **Status:** Phase 3 — Cricsheet ingestion pipeline (download, validation,
-> normalized PostgreSQL schema, idempotent import, data-quality report). No
-> statistics API or frontend yet. See the [phased plan](docs/architecture.md#phased-plan).
+> **Status:** Phase 4 — statistics engine (batting, bowling, fielding, scorecards,
+> splits, recent form, head-to-head) on the imported Cricsheet data, with reconciliation
+> checks. No public API endpoints or frontend yet. See the
+> [phased plan](docs/architecture.md#phased-plan).
 
 ## Requirements
 - All statistics must be calculated from verified match data.
@@ -188,6 +189,41 @@ but flagged; `duplicate_*` and `*_gaps` checks must be 0. See
 
 **Missing is not zero.** Values the source does not supply are NULL ("not available"). Zeros
 appear only where the source format defines absence as zero (e.g. extras types).
+
+## Statistics engine
+
+`backend/app/services/stats/` calculates statistics from the imported deliveries. Rules,
+formulas and edge cases (dismissals, extras, maidens, phases, missing values) are in
+[docs/statistics-definitions.md](docs/statistics-definitions.md); structure and performance in
+[docs/architecture.md](docs/architecture.md#statistics-engine-phase-4).
+
+```python
+from sqlalchemy import create_engine
+from app.core.config import get_settings
+from app.ingest.sources import MatchFormat
+from app.services.stats import StatsFilter, StatsService
+
+engine = create_engine(get_settings().database_url.get_secret_value())
+with engine.connect() as conn:
+    stats = StatsService(conn)
+    odi = stats.player_stats("ba607b88", StatsFilter(format=MatchFormat.ODI))  # Cricsheet ID
+    by_phase = stats.splits("ba607b88", StatsFilter(format=MatchFormat.T20I), "phase")
+```
+
+Every result is for one format unless `StatsFilter(combine_formats=True)` is used, and rates
+that cannot be calculated (e.g. an average with no dismissals) are `None`, never 0.
+
+Verification (from `backend/`):
+
+```bash
+python -m pytest tests/test_stats_engine.py tests/test_stats_db.py   # unit + real-data tests
+python -m app.services.stats.reconcile            # recompute and check every imported match
+python -m app.services.stats.reconcile --format T20I
+```
+
+`reconcile` is read-only. *Internal* checks (totals, wickets, batting/bowling identities, balls)
+must report 0 failures; *source* checks list matches where Cricsheet's own target or margin
+disagrees with its ball-by-ball records (reported, never altered).
 
 ## Data and attribution
 Ball-by-ball data from [Cricsheet](https://cricsheet.org), licensed under the

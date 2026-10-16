@@ -12,12 +12,14 @@ These files are a **small extract of real Cricsheet data**, used only by the aut
 
 ## Changes made to the original data
 
-- `matches/<archive>/<id>.json`: 15 complete matches copied verbatim except that JSON whitespace
-  was removed (re-serialised without indentation). No values were added, removed or edited.
+- `matches/<archive>/<id>.json` (15 matches, ingestion tests) and
+  `matches_extra/<archive>/<id>.json` (6 matches, statistics tests): complete matches copied
+  verbatim except that JSON whitespace was removed (re-serialised without indentation). No values
+  were added, removed or edited.
 - `readme/<archive>.txt`: the original archive `README.txt` header paragraph plus only the index
   lines for the matches above.
 - `register/people.csv`, `register/names.csv`: the original header plus only the rows for the
-  361 people referenced by these matches. Rows are unchanged.
+  people referenced by these matches (499 people). Rows are unchanged.
 
 Tests that need invalid input (malformed JSON, unknown names, corrupt archives) derive it from
 these files inside the test itself; those derived variants are never written to the database
@@ -42,3 +44,14 @@ used for development or production.
 | 1141835 | T20I | `non_boundary` runs |
 | 1511998 | T20I | no officials listed |
 | 1407719 | T20I | outcome `method: Awarded` |
+
+### Statistics edge cases (`matches_extra/`)
+
+| Match | Archive | Covers |
+|---|---|---|
+| 1384429 | ODI | 2023 World Cup: Angelo Mathews `timed out`, recorded on a ball that also took a catch |
+| 1486776 | ODI | 10 penalty runs credited to the second innings before it started |
+| 1534056 | T20I | `retired out` and `stumped` on the same delivery |
+| 1383068 | T20I | stumped off a wide |
+| 1495657 | T20I | source discrepancy: deliveries give a 45-run win, `outcome.by.runs` says 46 |
+| 1457218 | T20I | source discrepancy: first innings 166, `target.runs` says 169 |

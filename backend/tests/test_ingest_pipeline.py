@@ -9,7 +9,14 @@ from app.ingest.cli import main
 from app.ingest.pipeline import Selection, parse_readme, run_validate
 from app.ingest.report import build_report, write_report
 from app.ingest.sources import MatchFormat
-from tests.ingest_support import FIXTURE_IDS, FIXTURES, build_raw_dir, derived, fixture_bytes
+from tests.ingest_support import (
+    FIXTURE_IDS,
+    FIXTURE_PEOPLE,
+    FIXTURES,
+    build_raw_dir,
+    derived,
+    fixture_bytes,
+)
 
 ALL = list(MatchFormat)
 T20_ARCHIVE = "t20s_male_json"
@@ -28,7 +35,7 @@ def test_all_fixtures_are_selected_without_date_bounds(tmp_path) -> None:
         "odis_male_json.zip": 159,
         "t20s_male_json.zip": 163,
     }
-    assert stats.register["people_csv_rows"] == 361
+    assert stats.register["people_csv_rows"] == FIXTURE_PEOPLE
 
 
 def test_default_style_date_range_selects_2023_onwards(tmp_path) -> None:

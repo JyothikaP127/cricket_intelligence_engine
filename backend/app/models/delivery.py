@@ -91,6 +91,7 @@ class Delivery(Base):
         ),
         Index("ix_deliveries_batter_id", "batter_id"),
         Index("ix_deliveries_bowler_id", "bowler_id"),
+        Index("ix_deliveries_non_striker_id", "non_striker_id"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -138,6 +139,7 @@ class WicketFielder(Base):
     __tablename__ = "wicket_fielders"
     __table_args__ = (
         CheckConstraint("person_id IS NOT NULL OR is_substitute", name="identified_or_sub"),
+        Index("ix_wicket_fielders_person_id", "person_id"),
     )
 
     wicket_id: Mapped[int] = mapped_column(

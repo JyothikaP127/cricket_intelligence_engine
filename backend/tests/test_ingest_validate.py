@@ -60,6 +60,7 @@ def test_structural_problems_are_errors(change, code: str) -> None:
         (lambda d: _first_delivery(d).update(extras={"byes": 3}), "extras_sum_mismatch"),
         (lambda d: _first_delivery(d)["runs"].update(batter=8, total=8), "batter_runs_above_six"),
         (lambda d: d["info"].update(dates=["2024-03-21", "2024-03-20"]), "dates_not_ordered"),
+        (lambda d: d["info"].update(overs=50), "overs_limit_above_format_standard"),
     ],
 )
 def test_suspicious_values_are_warnings(change, code: str) -> None:

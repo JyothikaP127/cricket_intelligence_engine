@@ -9,7 +9,7 @@ from app.ingest.formats import classify, parse_formats
 from app.ingest.identity import MatchIdentities, UnmappedName, load_register
 from app.ingest.parse import MatchParseError, parse_match
 from app.ingest.sources import MatchFormat
-from tests.ingest_support import FIXTURE_IDS, FIXTURES, derived, fixture_bytes
+from tests.ingest_support import FIXTURE_IDS, FIXTURE_PEOPLE, FIXTURES, derived, fixture_bytes
 
 
 def parse(match_id: str, data: bytes | None = None):
@@ -189,7 +189,7 @@ def test_register_loads_people_aliases_and_external_ids() -> None:
     register = load_register(
         FIXTURES / "register" / "people.csv", FIXTURES / "register" / "names.csv"
     )
-    assert len(register.people) == 361
+    assert len(register.people) == FIXTURE_PEOPLE
     assert register.invalid_rows == []
     person = next(p for p in register.people.values() if p.external_ids.get("cricinfo"))
     assert person.unique_name

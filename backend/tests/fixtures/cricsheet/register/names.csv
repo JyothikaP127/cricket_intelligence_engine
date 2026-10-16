@@ -1,5 +1,8 @@
 identifier,name
 cd4d7695,A Sheikh
+896d78ad,Angelo Mathews
+896d78ad,Mathews
+896d78ad,A Mathews
 f10e94c4,Aksh Deep Nath
 f10e94c4,A Nath
 ddc0828d,Andrew Flintoff
@@ -12,20 +15,27 @@ b68d14a9,A Strauss
 6a26221c,Aiden Markram
 6a26221c,A Markram
 5b1d6583,A Sah
+3c89fc88,Syed Ali U Naqvi
 f41598c1,Alastair Cook
 f41598c1,A Cook
 acdc62f5,Anrich Nortje
 acdc62f5,Nortje
+1798078c,Armaan Randhawa
+a319edf8,Teja Nidamanuru
 249d60c9,Adil Rashid
 249d60c9,Rashid
 249d60c9,A Rashid
 adbf0400,B Hameed
 d6a7dd38,Chris Broad
+5d1e7582,Kusal Mendis
 e85d03d6,Scholtz
 e85d03d6,B Scholtz
 449f4e3c,Blessing Muzarabani
 449f4e3c,Muzarabani
 749a1b3a,Brendan Nash
+8012d0b8,Kasun Rajitha
+8012d0b8,Rajitha
+8012d0b8,K Rajitha
 469ccead,C Sole
 94d7f855,Colin de Grandhomme
 94d7f855,de Grandhomme
@@ -48,6 +58,8 @@ e79a1fe3,David Boon
 33085ffb,Dean Elgar
 a1b69936,David Bedingham
 a1b69936,D Bedingham
+7d608e12,Dhananjaya de Silva
+7d608e12,D de Silva
 d1523761,Denesh Ramdin
 1747ea18,Airee
 85ad2217,Devon Smith
@@ -109,10 +121,13 @@ abee08c7,S Adedeji
 808f425a,James Faulkner
 03806cf8,Josh Hazlewood
 03806cf8,J Hazlewood
+84dc72db,J Siddique
 0b60eb09,Keshav Maharaj
 0b60eb09,Maharaj
 0b60eb09,K Maharaj
 f53b3e1d,Karan
+732c038e,Charith Asalanka
+732c038e,C Asalanka
 b17e2f24,K L Rahul
 39f01cdb,Kevin Pietersen
 39f01cdb,K Pietersen
@@ -120,6 +135,7 @@ e62dd25d,Kagiso Rabada
 e62dd25d,Rabada
 bf814547,Kyle Verreynne
 06c2de82,Lewis Gregory
+0404d43c,L Das
 b8704508,Luke Jongwe
 f834dcfc,Lungi Ngidi
 f834dcfc,Ngidi
@@ -133,6 +149,11 @@ b61a3e1a,R Taylor
 3fb19989,M Starc
 8d92a2c3,Mark Wood
 8d92a2c3,M Wood
+f21043a5,Kusal Perera
+f21043a5,KJ Perera
+c58b0108,Mehidy Hasan
+c58b0108,Mehedi Hasan
+c58b0108,M Hasan
 95a5e066,G Erasmus
 8b261d84,M Cross
 81c36ee9,Marco Jansen
@@ -164,6 +185,10 @@ afa7e784,Matthew Wade
 afa7e784,M Wade
 5efa8af3,Muhamad Syahadat
 2cffab74,M Kumar
+a94e08ea,M Rahim
+1274d7ab,Najmul Hossain Shanto
+1274d7ab,Nazmul Hossain
+1274d7ab,NH Shanto
 44e00a4c,Senamontree
 7bf96684,Owais Shah
 7bf96684,O Shah
@@ -176,16 +201,28 @@ a386e91b,P Collingwood
 3d284ca3,Philip Salt
 12c3ba4d,Khadka
 abbdca1a,P Seelaar
+8ee36b18,Pathum Nissanka
+8ee36b18,PN Silva
+8ee36b18,P. Nissanka
 c9354f29,Paul Reiffel
+327b58d3,Dushmantha Chameera
+327b58d3,D Chameera
 372455c4,Quinton de Kock
 fe93fd9d,Ravindra Jadeja
 fe93fd9d,R Jadeja
+410e2f12,Richie Richardson
 e21bc7f3,R Berrington
 20fbf68c,RD King
+05c2ca46,Roelof van der Merwe
+05c2ca46,van der Merwe
+05c2ca46,R van der Merwe
 740742ef,Rohit Sharma
 740742ef,R Sharma
 9dca07d7,Ryan Sidebottom
 9dca07d7,R Sidebottom
+20672246,Richard Illingworth
+1a3cc554,R Paudel
+1a3cc554,R Kumar
 6e3f5a5c,Richard Ngarava
 6e3f5a5c,Ngarava
 4ec07775,KM Jarvis
@@ -198,6 +235,7 @@ cad00a4d,R Rossouw
 cad00a4d,Rilee Rossouw
 36d33dd0,Ramnaresh Sarwan
 36d33dd0,R Sarwan
+1125ebe4,Satheesan
 766b5798,Ranjan Madugalle
 2f0d7e4a,Regis Chakabva
 2f0d7e4a,R Chakabva
@@ -210,6 +248,8 @@ fef92afc,S Kuggeleijn
 afe57f7a,Sean Williams
 afe57f7a,S Williams
 3eb26dc4,Desungnoen
+7dc35884,S Al Hasan
+bb34fd31,S Islam
 b4b99816,S Gill
 26d041c4,SR Butt
 26d041c4,S Raza
@@ -228,6 +268,8 @@ e94915e6,S Curran
 30a45b23,Steve Smith
 30a45b23,Steven Smith
 30a45b23,S Smith
+9ab2914d,Sadeera Samarawickrama
+9ab2914d,WSR Samarawickrama
 612a395c,Amritsar Kripal Singh
 85ec8e33,Shreyas Iyer
 85ec8e33,S Iyer
@@ -237,6 +279,7 @@ c16d4035,S Billings
 a818c1be,Trent Boult
 a818c1be,Boult
 a818c1be,T Boult
+ef18b66e,T Ahmed
 25f7b7d6,Tom Banton
 9ffd1ac1,Temba Bavuma
 13c35c9e,Tim Southee
@@ -251,6 +294,7 @@ e86754b2,T Curran
 331ea488,U Khawaja
 331ea488,Usman Khawaja
 ba607b88,Virat Kohli
+0fa81719,Saini
 3a60e0b5,W Parnell
 3a60e0b5,Parnell
 3a60e0b5,Wayne Parnell

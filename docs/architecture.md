@@ -1,7 +1,7 @@
 # Architecture
 
-Status: approved in Phase 1; backend foundation (Phase 2) and Cricsheet ingestion (Phase 3)
-implemented (2026-10-16).
+Status: approved in Phase 1; backend foundation (Phase 2), Cricsheet ingestion (Phase 3) and the
+statistics engine (Phase 4) implemented (2026-10-16).
 
 ## Overview
 
@@ -24,7 +24,7 @@ implemented (2026-10-16).
    │                    match_players/officials/awards, innings (+ powerplays, absent hurt),
    │                    deliveries, wickets, wicket_fielders, delivery_reviews/replacements
    ├── import tables    import_runs, import_issues
-   ├── derived tables   batting/bowling/fielding per innings              (Phase 4)
+   ├── (statistics are computed per request from deliveries; no derived tables yet)
    └── app tables       users, favorite_players, saved_comparisons        (Phase 7)
    ▲
    │
@@ -73,7 +73,7 @@ implemented (2026-10-16).
 │   ├── pyproject.toml          project metadata, dependency ranges, pytest + Ruff config
 │   ├── requirements.txt        pinned runtime dependencies (used in production)
 │   ├── requirements-dev.txt    pinned test/tooling dependencies
-│   ├── alembic.ini, alembic/   migrations (0001 import_runs, 0002 cricket schema)
+│   ├── alembic.ini, alembic/   migrations (0001 import_runs, 0002 cricket schema, 0003 indexes)
 │   ├── app/
 │   │   ├── main.py             create_app() factory, middleware, routers, lifespan
 │   │   ├── core/               config.py, errors.py, request_id.py, logging.py
@@ -81,7 +81,7 @@ implemented (2026-10-16).
 │   │   ├── models/             people.py, match.py, delivery.py, import_run.py
 │   │   ├── schemas/            Pydantic response models (health, errors, meta)
 │   │   ├── api/                deps.py, health.py, v1/router.py (+ feature routers later)
-│   │   ├── services/           health.py (+ stats/ in Phase 4)
+│   │   ├── services/           health.py, stats/ (statistics engine, see below)
 │   │   └── ingest/             Cricsheet pipeline (see "Data ingestion" below)
 │   └── tests/                  unit, API, ingest, PostgreSQL integration;
 │                               fixtures/cricsheet/ = small real Cricsheet extract
@@ -221,6 +221,65 @@ wickets by player, match players by person, matches by format + start date).
   skips what is unchanged. A run left `running` (e.g. after a crash) has no effect on data
   integrity and can be ignored. Use `--force-reload` to rewrite every selected match.
 
+## Statistics engine (Phase 4)
+
+Definitions and formulas: [statistics-definitions.md](statistics-definitions.md).
+
+### Structure (`backend/app/services/stats/`)
+
+| Module | Kind | Responsibility |
+|---|---|---|
+| `rules.py` | pure | Dismissal classes, bowler credit, phases, overs notation, safe ratios |
+| `models.py` | pure | Input records (`InningsInfo`, `Ball`, `WicketEvent`, `Fielder`) and result types |
+| `batting.py` | pure | Batting innings lines from deliveries; batting summary |
+| `bowling.py` | pure | Bowling innings lines, maidens; bowling summary |
+| `fielding.py` | pure | Catches, stumpings, run-out involvements (substitutes separate) |
+| `scorecard.py` | pure | Innings scorecard: totals, extras, batting/bowling rows, fall of wickets |
+| `aggregate.py` | pure | Splits (opponent, venue, innings, year), phases, team records, recent form, batter v bowler |
+| `repository.py` | SQL | `StatsFilter` and read-only queries that load only the needed deliveries |
+| `service.py` | glue | `StatsService`: player stats (per format), splits, recent form, head-to-head, matchups, match summaries |
+| `reconcile.py` | check | Compares computed scorecards with SQL aggregates and source targets/margins (CLI) |
+
+```
+StatsService(conn).player_stats(player_id, StatsFilter(format=MatchFormat.ODI, ...))
+   │  repository.player_balls()   4 indexed queries → Ball records (only this player's
+   │                               deliveries, whole overs they bowled, wickets they fielded)
+   │  repository.appearances()    1 query  → matches played, team results
+   ▼
+batting_innings / bowling_innings / fielding_record   (pure Python, unit-tested)
+   ▼
+summarise_batting / summarise_bowling / team_record    → PlayerStats (rates null when undefined)
+```
+
+Design decisions:
+- **One implementation of every rule.** Player statistics and match scorecards use the same pure
+  functions; an integration test checks that the per-player path and the per-match path produce
+  identical lines for every player in several real matches.
+- **SQL selects and joins; Python applies cricket rules.** Filters (format, start-date range,
+  venue, opponent, innings number) are applied in SQL. Per-innings rules (retirements, maidens,
+  credited wickets) are applied in Python on the selected deliveries only.
+- **Fixed query count.** `player_stats` issues at most 7 statements whatever the career length;
+  `scorecards(match_ids)` loads any number of matches in 7 statements (both tested). No N+1 queries, and the
+  deliveries table is never loaded wholesale.
+- Rows are unpacked positionally: SQLAlchemy row attribute access was measured at ~100× the cost
+  and dominated large loads.
+- Migration `0003` adds indexes on `deliveries.non_striker_id` and `wicket_fielders.person_id`
+  (batter, bowler and player-out indexes already existed).
+
+Performance (local PostgreSQL 18, 2023+ data, Windows laptop; measured 2026-10-16): the heaviest
+Test player (13,953 relevant deliveries) needs about 0.34 s of Python CPU per `player_stats` call;
+the pure calculations themselves take 0.06 s. Wall time was 2–4 s, mostly database time and
+contention from OneDrive syncing the project folder; a T20I player with no data returns in about
+0.4 s. Phase 5 can add caching or per-innings summary tables if the API needs lower latency.
+
+### Verification
+
+```bash
+python -m pytest tests/test_stats_engine.py          # rule-by-rule unit tests (no database)
+python -m pytest tests/test_stats_db.py              # real fixtures in the test database
+python -m app.services.stats.reconcile               # all imported matches (read-only)
+```
+
 ## Future features
 
 - **Authentication (Phase 7):** email + password (hashed with a modern
@@ -239,7 +298,7 @@ wickets by player, match players by person, matches by format + start date).
 | 1 | Foundation: Git, docs, `.gitignore`, `.env.example`, data plan ✅ |
 | 2 | Backend foundation: FastAPI app, config, `/health` + `/health/ready`, SQLAlchemy, Alembic, pytest, Ruff ✅ |
 | 3 | Cricsheet ingestion: downloader, schema (migration 0002), parser, validator, loader, CLI, data-quality report, 2023+ import ✅ |
-| 4 | Statistics engine (batting, bowling, fielding per format) with tests |
+| 4 | Statistics engine: batting, bowling, fielding, scorecards, splits, form, head-to-head, reconciliation ✅ |
 | 5 | API: search, profile, compare, recent form, head-to-head, splits |
 | 6 | Frontend: search, profile, comparison, charts |
 | 7 | Accounts, favorites, saved comparisons |

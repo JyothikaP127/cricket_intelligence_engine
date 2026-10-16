@@ -18,7 +18,7 @@ from app.ingest.pipeline import Selection, run_import
 from app.ingest.report import build_report, database_checks, write_report
 from app.ingest.sources import MatchFormat
 from app.models import ImportIssue, ImportRun, Match
-from tests.ingest_support import FIXTURE_IDS, build_raw_dir, derived, fixture_bytes
+from tests.ingest_support import FIXTURE_IDS, FIXTURE_PEOPLE, build_raw_dir, derived, fixture_bytes
 
 pytestmark = pytest.mark.db
 
@@ -71,7 +71,7 @@ def test_import_loads_every_fixture_faithfully(engine: Engine, tmp_path) -> None
     assert dict(stats.loaded) == {"inserted": 15}
     assert count(engine, "SELECT count(*) FROM matches") == 15
     assert count(engine, "SELECT count(*) FROM deliveries") == expected_deliveries()
-    assert count(engine, "SELECT count(*) FROM people") == 361
+    assert count(engine, "SELECT count(*) FROM people") == FIXTURE_PEOPLE
     assert count(engine, "SELECT count(*) FROM person_identifiers") > 0
     assert count(engine, "SELECT count(*) FROM matches WHERE format = 'T20I'") == 11
     assert count(engine, "SELECT count(*) FROM innings WHERE is_super_over") == 2
@@ -141,7 +141,7 @@ def test_reimport_is_idempotent(engine: Engine, tmp_path) -> None:
     assert dict(stats.loaded) == {"unchanged": 15}
     assert count(engine, "SELECT count(*) FROM matches") == 15
     assert count(engine, "SELECT count(*) FROM deliveries") == before
-    assert count(engine, "SELECT count(*) FROM people") == 361
+    assert count(engine, "SELECT count(*) FROM people") == FIXTURE_PEOPLE
     assert count(engine, "SELECT matches_unchanged FROM import_runs ORDER BY id DESC LIMIT 1") == 15
 
 

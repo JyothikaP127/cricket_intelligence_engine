@@ -10,18 +10,26 @@ from typing import Any
 FIXTURES = Path(__file__).parent / "fixtures" / "cricsheet"
 ARCHIVE_NAMES = ("tests_male_json", "odis_male_json", "t20s_male_json")
 
-#: Every fixture match ID by archive, as checked in.
+#: Default fixture match IDs by archive (used by the ingestion tests).
 FIXTURE_IDS: dict[str, list[str]] = {
     name: sorted(p.stem for p in (FIXTURES / "matches" / name).glob("*.json"))
     for name in ARCHIVE_NAMES
 }
+#: Additional real matches for statistics edge cases (see fixtures/cricsheet/README.md).
+EXTRA_FIXTURE_IDS: dict[str, list[str]] = {
+    name: sorted(p.stem for p in (FIXTURES / "matches_extra" / name).glob("*.json"))
+    for name in ARCHIVE_NAMES
+}
+#: Rows in the fixture people.csv (covers both fixture sets).
+FIXTURE_PEOPLE = sum(1 for _ in (FIXTURES / "register" / "people.csv").open(encoding="utf-8")) - 1
 
 
 def load_fixture(match_id: str) -> dict[str, Any]:
-    for name in ARCHIVE_NAMES:
-        path = FIXTURES / "matches" / name / f"{match_id}.json"
-        if path.exists():
-            return json.loads(path.read_text(encoding="utf-8"))
+    for folder in ("matches", "matches_extra"):
+        for name in ARCHIVE_NAMES:
+            path = FIXTURES / folder / name / f"{match_id}.json"
+            if path.exists():
+                return json.loads(path.read_text(encoding="utf-8"))
     raise KeyError(match_id)
 
 
@@ -42,6 +50,7 @@ def build_raw_dir(
     members: dict[str, dict[str, bytes]] | None = None,
     include_readme: bool = True,
     include_register: bool = True,
+    include_extra: bool = False,
 ) -> Path:
     """Create ``root/cricsheet`` with the three archives and register files.
 
@@ -53,7 +62,8 @@ def build_raw_dir(
     for name in ARCHIVE_NAMES:
         contents = (members or {}).get(name)
         if contents is None:
-            contents = {f"{mid}.json": fixture_bytes(mid) for mid in FIXTURE_IDS[name]}
+            ids = FIXTURE_IDS[name] + (EXTRA_FIXTURE_IDS[name] if include_extra else [])
+            contents = {f"{mid}.json": fixture_bytes(mid) for mid in ids}
         with zipfile.ZipFile(directory / f"{name}.zip", "w", zipfile.ZIP_DEFLATED) as archive:
             for member, data in contents.items():
                 archive.writestr(member, data)

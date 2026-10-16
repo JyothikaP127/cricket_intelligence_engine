@@ -55,7 +55,7 @@ def test_upgrade_creates_schema(engine: Engine) -> None:
         "wickets",
     } <= tables
     head = ScriptDirectory.from_config(_alembic_config(None)).get_current_head()
-    assert head == "0002"
+    assert head == "0003"
     with engine.connect() as connection:
         assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
             head

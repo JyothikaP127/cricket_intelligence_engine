@@ -34,6 +34,8 @@ Build Cricket Intelligence, a full-stack cricket analytics application.
   Imports are idempotent and per-match transactional; never edit imported data by hand.
 - Statistic definitions live in `docs/statistics-definitions.md`; update it
   and its tests together.
+- Statistics engine: `backend/app/services/stats/` (pure rules + read-only SQL). Verify
+  changes with `python -m app.services.stats.reconcile` (internal checks must be 0).
 - Raw datasets live in `data/raw/` (gitignored). Never commit them.
 - Hosting candidates: Vercel or Cloudflare Pages (frontend), Render (backend),
   Neon (PostgreSQL). Ask before any paid service.
