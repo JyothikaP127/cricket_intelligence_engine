@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 
+import { useAuth } from "../auth/AuthContext";
+
 const NAV = [
   { to: "/", label: "Home", end: true },
   { to: "/players", label: "Players" },
@@ -15,6 +17,33 @@ function navClass({ isActive }: { isActive: boolean }) {
   return `block rounded-md px-3 py-2 text-sm font-medium ${
     isActive ? "bg-pitch-900 text-white" : "text-pitch-50 hover:bg-pitch-800"
   }`;
+}
+
+function AccountNav({ className = "flex gap-1" }: { className?: string }) {
+  const { status, user } = useAuth();
+  if (status === "loading") return null;
+  const items =
+    status === "authenticated"
+      ? [
+          { to: "/favorites", label: "Favourites" },
+          { to: "/saved", label: "Saved" },
+          { to: "/account", label: user?.display_name || "Account" },
+        ]
+      : [
+          { to: "/login", label: "Log in" },
+          { to: "/register", label: "Register" },
+        ];
+  return (
+    <ul className={className}>
+      {items.map((item) => (
+        <li key={item.to}>
+          <NavLink to={item.to} className={navClass}>
+            {item.label}
+          </NavLink>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export default function Layout() {
@@ -64,6 +93,9 @@ export default function Layout() {
               ))}
             </ul>
           </nav>
+          <nav aria-label="Account" className="hidden md:block">
+            <AccountNav />
+          </nav>
         </div>
         {open && (
           <nav
@@ -80,6 +112,7 @@ export default function Layout() {
                 </li>
               ))}
             </ul>
+            <AccountNav className="mx-auto max-w-6xl space-y-1 border-t border-pitch-600 px-4 py-2" />
           </nav>
         )}
       </header>

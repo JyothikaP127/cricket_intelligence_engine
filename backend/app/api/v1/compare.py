@@ -18,6 +18,7 @@ from app.api.v1.params import (
     FromDate,
     InningsNumber,
     Phase,
+    StatsQuery,
     StatsQueryDep,
     ToDate,
     VenueId,
@@ -68,6 +69,13 @@ def compare(
     query: StatsQueryDep,
     phase: Annotated[Phase | None, Query(description="ODI/T20I phase applied to both")] = None,
 ) -> ComparisonResponse:
+    return run_comparison(conn, player_a, player_b, query, phase)
+
+
+def run_comparison(
+    conn, player_a: str, player_b: str, query: StatsQuery, phase: Phase | None
+) -> ComparisonResponse:
+    """Shared by GET /compare and saved comparisons: one filter set for both players."""
     if query.format is None:
         raise ApiError(
             422,

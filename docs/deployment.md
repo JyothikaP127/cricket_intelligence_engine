@@ -39,7 +39,8 @@ provider's dashboard, never committed.
 | `DATABASE_URL` | Render | Neon connection string, `sslmode=require` |
 | `APP_ENV` | Render | `production` |
 | `CORS_ORIGINS` | Render | The deployed frontend URL(s) only |
-| `JWT_SECRET` | Render | Long random value (Phase 7) |
+| `JWT_SECRET` | Render | Required, 32+ random characters ([security.md](security.md)) |
+| `AUTH_COOKIE_SAMESITE` | Render | `lax` with a same-site `/api` rewrite (preferred); `none` only for a cross-site frontend |
 | `ANTHROPIC_API_KEY` | Render | Phase 9 only |
 | `VITE_API_BASE_URL` | Vercel/Cloudflare | Public Render URL; **no secrets** in `VITE_*` |
 
@@ -65,4 +66,5 @@ provider's dashboard, never committed.
 - No secrets in Git (enforced by `.gitignore`, checked before each commit).
 - Database user for the app has only the privileges it needs.
 - HTTPS only; CORS limited to known origins.
-- Rate limiting on auth endpoints and the AI assistant endpoint.
+- Rate limiting on auth endpoints (done in Phase 7, database-based) and the AI assistant endpoint.
+- Session cookies `Secure` + `HttpOnly`; run uvicorn with `--proxy-headers` so rate limits see client IPs.

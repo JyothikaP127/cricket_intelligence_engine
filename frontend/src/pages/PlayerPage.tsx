@@ -8,6 +8,7 @@ import type {
   StatsFilters,
 } from "../api/endpoints";
 import { api } from "../api/endpoints";
+import { FavoriteButton } from "../components/AccountActions";
 import { BattingFormChart, BowlingFormChart, SplitChart } from "../components/Charts";
 import { DateRangeFields, FormatSelect } from "../components/Filters";
 import {
@@ -232,6 +233,7 @@ export default function PlayerPage() {
             : undefined
         }
         crumbs={[{ label: "Players", to: "/players" }, { label: p.unique_name }]}
+        actions={<FavoriteButton playerId={p.id} playerName={p.unique_name} />}
       />
       <ProfileHeader profile={p} />
 

@@ -9,6 +9,7 @@ import type {
   StatsFilters,
 } from "../api/endpoints";
 import { api } from "../api/endpoints";
+import { SaveComparisonPanel } from "../components/AccountActions";
 import { ComparisonChart } from "../components/Charts";
 import EntityPicker, { type PickerOption } from "../components/EntityPicker";
 import { DateRangeFields, FormatSelect } from "../components/Filters";
@@ -207,6 +208,7 @@ export default function ComparePage() {
   const initial = readShared(params);
   const urlA = params.get("a");
   const urlB = params.get("b");
+  const savedId = positiveInt(params.get("saved"));
   const fromUrlA = usePlayerOption(urlA);
   const fromUrlB = usePlayerOption(urlB);
 
@@ -250,6 +252,7 @@ export default function ComparePage() {
     const next = new URLSearchParams();
     next.set("a", a.id);
     next.set("b", b.id);
+    if (savedId) next.set("saved", String(savedId));
     const shared: SharedFilters = {
       ...draft,
       opponent: opponent ? Number(opponent.id) : undefined,
@@ -406,7 +409,28 @@ export default function ComparePage() {
         <Loading label="Comparing players" rows={8} />
       )}
       {result.status === "error" && <ErrorState error={result.error} onRetry={result.retry} />}
-      {result.data && result.status !== "error" && <ComparisonResult data={result.data} />}
+      {result.data && result.status !== "error" && (
+        <>
+          <ComparisonResult data={result.data} />
+          <Card title={savedId ? "Update saved comparison" : "Save this comparison"}>
+            <SaveComparisonPanel
+              key={keyOf(urlA, urlB, submitted)}
+              savedId={savedId}
+              config={{
+                player_a: urlA!,
+                player_b: urlB!,
+                format: submitted.format,
+                from: submitted.from ?? null,
+                to: submitted.to ?? null,
+                opponent: submitted.opponent ?? null,
+                venue: submitted.venue ?? null,
+                innings: submitted.innings ?? null,
+                phase: submitted.phase ?? null,
+              }}
+            />
+          </Card>
+        </>
+      )}
     </div>
   );
 }

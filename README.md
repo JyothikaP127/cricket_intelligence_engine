@@ -6,9 +6,9 @@ head-to-head analysis, match exploration, favorites, and an AI assistant.
 Initial formats: men's international **Test**, **ODI** and **T20I**, kept
 separate throughout the application.
 
-> **Status:** Phase 6 — React frontend (search, player profiles, comparisons, matches,
-> scorecards, coverage) on top of the statistics API. Authentication, favourites, the AI
-> assistant and deployment come later. See the [phased plan](docs/architecture.md#phased-plan).
+> **Status:** Phase 7 — user accounts (secure cookie sessions), favourite players and saved
+> comparisons, on top of the statistics API and React frontend. The AI assistant and production
+> deployment come later. See the [phased plan](docs/architecture.md#phased-plan).
 
 ## Requirements
 - All statistics must be calculated from verified match data.
@@ -29,6 +29,7 @@ Alembic · PostgreSQL · pytest
 | [docs/data-sources.md](docs/data-sources.md) | Cricsheet datasets, licence, schema map, coverage limits, import strategy |
 | [docs/statistics-definitions.md](docs/statistics-definitions.md) | How every statistic is calculated |
 | [docs/api.md](docs/api.md) | Every API endpoint, parameters, responses, errors, examples |
+| [docs/security.md](docs/security.md) | Accounts, password hashing, sessions, CSRF, rate limits, production requirements, limitations |
 | [docs/deployment.md](docs/deployment.md) | Hosting plan (Vercel/Cloudflare Pages, Render, Neon), env vars |
 | [docs/transcript-workflow.md](docs/transcript-workflow.md) | Required transcript export and HTML conversion process |
 
@@ -255,12 +256,33 @@ Statistics reflect the imported Cricsheet matches (locally from 2023-01-01) and 
 career records; responses include `coverage` and `source` (Cricsheet, ODC-BY 1.0). Unavailable
 rates are `null`. Unknown or repeated query parameters return 422.
 
+## Accounts, favourites and saved comparisons (Phase 7)
+
+Optional accounts let users keep favourite players and saved comparisons; all statistics stay
+public. Design, configuration and limitations: [docs/security.md](docs/security.md).
+
+- **Migration.** `python -m alembic upgrade head` (from `backend/`) applies `0004`, which adds
+  `users`, `user_sessions`, `refresh_tokens`, `auth_attempts`, `favorite_players` and
+  `saved_comparisons` (additive; existing data is untouched).
+- **Configuration.** Nothing is required locally: without `JWT_SECRET` the API uses a random
+  per-process secret (restarting it logs everyone out). Production must set `JWT_SECRET`
+  (32+ characters) and serve over HTTPS; see the `AUTH_*` variables in `.env.example`.
+- **Endpoints.** `/api/v1/auth/{register,login,session,refresh,logout,logout-all}` and
+  `/api/v1/me/{favorites,comparisons}` ([docs/api.md](docs/api.md#accounts)).
+- **Web app.** Log in / Register in the header; Account, Favourites and Saved pages; "Add to
+  favourites" on player profiles; "Save comparison" under a comparison result. Saved
+  comparisons store only their configuration and are recalculated on every view.
+- **Local testing.** Run the API and `npm run dev` as below and register any account at
+  <http://localhost:5173/register>; accounts live in your development database. Leave
+  `VITE_API_BASE_URL` empty so cookies stay same-origin through the Vite proxy.
+
 ## Frontend (web app)
 
 `frontend/` is a React + TypeScript + Vite + Tailwind CSS + Recharts app that calls the
 statistics API; it never calculates or invents statistics. Pages: Home, Players (search and
 profiles with summary, recent form, match history and splits), Compare, Matches (search and
-scorecards) and Coverage & About.
+scorecards), Coverage & About, and the account pages (Log in, Register, Account, Favourites,
+Saved comparisons).
 
 ### Run the backend and frontend together (local development)
 
@@ -274,7 +296,8 @@ npm run dev           # http://localhost:5173
 ```
 
 The Vite dev server proxies `/api` and `/health` to `API_PROXY_TARGET`
-(default `http://localhost:8000`), so leave `VITE_API_BASE_URL` empty locally. For a separately
+(default `http://localhost:8000`), so leave `VITE_API_BASE_URL` empty locally (required for
+login: session cookies are then same-origin). For a separately
 hosted production frontend set `VITE_API_BASE_URL` to the public API URL at build time and add the
 frontend's origin to the backend's `CORS_ORIGINS`.
 

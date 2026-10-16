@@ -38,6 +38,9 @@ Build Cricket Intelligence, a full-stack cricket analytics application.
   as "—". After API changes run `python scripts/export_openapi.py` and `npm run gen:api`.
 - API: `backend/app/api/v1/` (reference in `docs/api.md`). Reuse `StatsService`; never
   compute statistics in routers. Comparisons must keep one shared filter set.
+- Accounts (Phase 7): design in `docs/security.md`. Never return or log password hashes or
+  tokens; scope every `/me` query by user ID (other users' rows are 404); unsafe account
+  requests need `X-CSRF-Token`; saved comparisons store configuration only.
 - Statistics engine: `backend/app/services/stats/` (pure rules + read-only SQL). Verify
   changes with `python -m app.services.stats.reconcile` (internal checks must be 0).
 - Raw datasets live in `data/raw/` (gitignored). Never commit them.

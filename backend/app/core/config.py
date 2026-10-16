@@ -4,6 +4,7 @@ No credentials are hard-coded here. ``DATABASE_URL`` is optional outside product
 API can start (and report itself "not ready") without a database.
 """
 
+import secrets
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
@@ -68,12 +69,38 @@ class Settings(BaseSettings):
     # Default lower bound (match start date) for validate/import; the CLI can widen it.
     import_from_date: date = date(2023, 1, 1)
 
+    # --- Authentication (Phase 7) -------------------------------------------------------------
+    # Signs short-lived access tokens (HS256). Required (>= 32 characters) in production. In
+    # development/test an ephemeral random secret is generated when unset, so sessions end when
+    # the process restarts; nothing insecure is hard-coded.
+    jwt_secret: SecretStr | None = None
+    auth_access_token_minutes: int = Field(default=15, ge=1, le=60)
+    auth_refresh_token_days: int = Field(default=14, ge=1, le=90)
+    auth_session_max_days: int = Field(default=30, ge=1, le=365)  # absolute session lifetime
+    # None = Secure cookies in production only (local http://localhost needs non-Secure).
+    auth_cookie_secure: bool | None = None
+    # "lax" when the frontend is served from the same site (dev proxy / production rewrite);
+    # "none" (requires Secure) only for a frontend on a different site.
+    auth_cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    auth_cookie_domain: str | None = None
+    auth_login_max_failures: int = Field(default=5, ge=1, le=100)  # per email per window
+    auth_login_ip_max_failures: int = Field(default=30, ge=1, le=1000)  # per IP per window
+    auth_login_window_minutes: int = Field(default=15, ge=1, le=1440)
+    auth_register_max_per_hour: int = Field(default=10, ge=1, le=1000)  # per IP
+
     @field_validator("app_env", "log_level", mode="before")
     @classmethod
     def _lowercase(cls, value: object) -> object:
         return value.strip().lower() if isinstance(value, str) else value
 
-    @field_validator("api_docs_enabled", "import_from_date", mode="before")
+    @field_validator(
+        "api_docs_enabled",
+        "import_from_date",
+        "jwt_secret",
+        "auth_cookie_secure",
+        "auth_cookie_domain",
+        mode="before",
+    )
     @classmethod
     def _blank_means_default(cls, value: object, info: ValidationInfo) -> object:
         if isinstance(value, str) and not value.strip():
@@ -116,7 +143,24 @@ class Settings(BaseSettings):
                 raise ValueError("DATABASE_URL must be set when APP_ENV=production")
             if "*" in self.cors_origins:
                 raise ValueError("CORS_ORIGINS must list explicit origins in production")
+            if self.jwt_secret is None or len(self.jwt_secret.get_secret_value()) < 32:
+                raise ValueError("JWT_SECRET (at least 32 characters) is required in production")
+            if self.auth_cookie_secure is False:
+                raise ValueError("AUTH_COOKIE_SECURE cannot be false in production")
+        if self.auth_cookie_samesite == "none" and not self.cookie_secure:
+            raise ValueError("AUTH_COOKIE_SAMESITE=none requires Secure cookies")
+        if self.jwt_secret is None:
+            object.__setattr__(self, "jwt_secret", SecretStr(secrets.token_urlsafe(48)))
+            object.__setattr__(self, "jwt_secret_is_ephemeral", True)
         return self
+
+    jwt_secret_is_ephemeral: bool = Field(default=False, exclude=True)
+
+    @property
+    def cookie_secure(self) -> bool:
+        if self.auth_cookie_secure is not None:
+            return self.auth_cookie_secure
+        return self.app_env == "production"
 
     @property
     def docs_enabled(self) -> bool:

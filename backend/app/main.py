@@ -43,6 +43,11 @@ OPENAPI_TAGS = [
         "filters, and batter-v-bowler matchups.",
     },
     {
+        "name": "auth",
+        "description": "Accounts and sessions (HttpOnly cookies; send X-CSRF-Token on writes).",
+    },
+    {"name": "account", "description": "The logged-in user's favourites and saved comparisons."},
+    {
         "name": "matches",
         "description": "Match search, details and scorecards; team and venue "
         "IDs for filters; dataset coverage.",
@@ -84,8 +89,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type", REQUEST_ID_HEADER],
+        allow_headers=["Content-Type", "X-CSRF-Token", REQUEST_ID_HEADER],
         expose_headers=[REQUEST_ID_HEADER],
+        # Credentialed requests are meant for the explicit CORS_ORIGINS ("*" is rejected in
+        # production). Account writes are additionally protected by the Origin check (which
+        # never treats "*" as a match) and the X-CSRF-Token header (app/auth/http.py).
+        allow_credentials=True,
     )
     register_exception_handlers(app)
     register_stats_error_handlers(app)

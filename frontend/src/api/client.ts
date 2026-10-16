@@ -67,23 +67,7 @@ export function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === "AbortError";
 }
 
-export async function apiGet<T>(
-  path: string,
-  params: QueryParams = {},
-  signal?: AbortSignal,
-): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(buildUrl(path, params), {
-      headers: { Accept: "application/json" },
-      signal,
-    });
-  } catch (error) {
-    if (isAbortError(error)) throw error;
-    throw new ApiError(0, "network_error", "The statistics service could not be reached.");
-  }
-  if (response.ok) return (await response.json()) as T;
-
+async function parseError(response: Response): Promise<ApiError> {
   let envelope: ErrorEnvelope = {};
   try {
     envelope = (await response.json()) as ErrorEnvelope;
@@ -91,11 +75,118 @@ export async function apiGet<T>(
     // Non-JSON error page (e.g. a proxy error): fall back to the status text.
   }
   const err = envelope.error ?? {};
-  throw new ApiError(
+  return new ApiError(
     response.status,
     err.code ?? `http_${response.status}`,
     err.message ?? (response.statusText || "Request failed"),
     err.request_id ?? response.headers.get("x-request-id"),
     err.details,
   );
+}
+
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+async function send<T>(
+  method: Method,
+  path: string,
+  {
+    params = {},
+    body,
+    signal,
+  }: { params?: QueryParams; body?: unknown; signal?: AbortSignal } = {},
+): Promise<T> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;
+  let response: Response;
+  try {
+    response = await fetch(buildUrl(path, params), {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      // Session cookies are HttpOnly; the browser sends them, JavaScript never reads them.
+      credentials: "include",
+      signal,
+    });
+  } catch (error) {
+    if (isAbortError(error)) throw error;
+    throw new ApiError(0, "network_error", "The statistics service could not be reached.");
+  }
+  if (!response.ok) throw await parseError(response);
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+export async function apiGet<T>(
+  path: string,
+  params: QueryParams = {},
+  signal?: AbortSignal,
+): Promise<T> {
+  return send<T>("GET", path, { params, signal });
+}
+
+// --- session handling --------------------------------------------------------------------------
+
+let csrfToken: string | null = null;
+let refreshInFlight: Promise<SessionPayload | null> | null = null;
+const expiryListeners = new Set<() => void>();
+
+export interface SessionPayload {
+  user: { id: number; email: string; display_name: string | null; created_at: string };
+  csrf_token: string;
+}
+
+/** The per-session CSRF token (kept in memory only; sent as X-CSRF-Token on writes). */
+export function setCsrfToken(token: string | null): void {
+  csrfToken = token;
+}
+
+/** Called when a request needed a session and refreshing it failed (session expired). */
+export function onSessionExpired(listener: () => void): () => void {
+  expiryListeners.add(listener);
+  return () => expiryListeners.delete(listener);
+}
+
+/** Rotate the session using the refresh cookie. Concurrent callers share one request. */
+export function refreshSession(): Promise<SessionPayload | null> {
+  refreshInFlight ??= send<SessionPayload>("POST", "/auth/refresh")
+    .then((payload) => {
+      setCsrfToken(payload.csrf_token);
+      return payload;
+    })
+    .catch(() => {
+      setCsrfToken(null);
+      return null;
+    })
+    .finally(() => {
+      refreshInFlight = null;
+    });
+  return refreshInFlight;
+}
+
+/**
+ * A request that needs a session. On 401 the session is refreshed once and the request
+ * retried; if that fails, session-expiry listeners are notified and the error is rethrown.
+ */
+export async function authRequest<T>(
+  method: Method,
+  path: string,
+  options: { params?: QueryParams; body?: unknown; signal?: AbortSignal } = {},
+): Promise<T> {
+  try {
+    return await send<T>(method, path, options);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) throw error;
+    const refreshed = await refreshSession();
+    if (!refreshed) {
+      expiryListeners.forEach((listener) => listener());
+      throw error;
+    }
+    return send<T>(method, path, options);
+  }
+}
+
+/** Requests that create or end sessions (no automatic refresh). */
+export function sessionRequest<T>(method: Method, path: string, body?: unknown): Promise<T> {
+  return send<T>(method, path, { body });
 }

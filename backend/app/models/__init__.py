@@ -13,11 +13,21 @@ from app.models.delivery import (
 from app.models.import_run import ImportIssue, ImportRun
 from app.models.match import Match, MatchAward, MatchOfficial, MatchPlayer, Team, Venue
 from app.models.people import Person, PersonAlias, PersonIdentifier
+from app.models.user import (
+    AuthAttempt,
+    FavoritePlayer,
+    RefreshToken,
+    SavedComparison,
+    User,
+    UserSession,
+)
 
 __all__ = [
+    "AuthAttempt",
     "Delivery",
     "DeliveryReplacement",
     "DeliveryReview",
+    "FavoritePlayer",
     "ImportIssue",
     "ImportRun",
     "Innings",
@@ -30,7 +40,11 @@ __all__ = [
     "Person",
     "PersonAlias",
     "PersonIdentifier",
+    "RefreshToken",
+    "SavedComparison",
     "Team",
+    "User",
+    "UserSession",
     "Venue",
     "Wicket",
     "WicketFielder",

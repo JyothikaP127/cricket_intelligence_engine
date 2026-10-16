@@ -18,6 +18,7 @@ def test_defaults_without_environment() -> None:
 
 def test_reads_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APP_ENV", "Production")
+    monkeypatch.setenv("JWT_SECRET", "j" * 40)
     monkeypatch.setenv("DATABASE_URL", f"postgresql://u:{PASSWORD}@db.example.com/cricket")
     monkeypatch.setenv("CORS_ORIGINS", " https://a.example.com/ , https://b.example.com,, ")
     monkeypatch.setenv("LOG_LEVEL", "DEBUG")
@@ -107,9 +108,14 @@ def test_production_rejects_wildcard_cors() -> None:
 
 def test_docs_disabled_by_default_in_production_but_can_be_enabled() -> None:
     url = "postgresql://u:p@h/db"
-    assert make_settings(app_env="production", database_url=url).docs_enabled is False
     assert (
-        make_settings(app_env="production", database_url=url, api_docs_enabled=True).docs_enabled
+        make_settings(app_env="production", database_url=url, jwt_secret="j" * 40).docs_enabled
+        is False
+    )
+    assert (
+        make_settings(
+            app_env="production", database_url=url, api_docs_enabled=True, jwt_secret="j" * 40
+        ).docs_enabled
         is True
     )
     assert make_settings(api_docs_enabled=False).docs_enabled is False

@@ -118,7 +118,9 @@ def test_openapi_metadata_and_docs(client) -> None:
 
 
 def test_docs_disabled_in_production(client_factory: ClientFactory) -> None:
-    settings = make_settings(app_env="production", database_url="postgresql://u:p@127.0.0.1:1/db")
+    settings = make_settings(
+        app_env="production", database_url="postgresql://u:p@127.0.0.1:1/db", jwt_secret="j" * 40
+    )
     client = client_factory(settings)
     assert client.get("/docs").status_code == 404
     assert client.get("/openapi.json").status_code == 404

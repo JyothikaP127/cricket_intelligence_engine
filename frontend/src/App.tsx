@@ -1,6 +1,7 @@
 import { Suspense, lazy } from "react";
 import { Route, Routes } from "react-router";
 
+import RequireAuth from "./auth/RequireAuth";
 import Layout from "./components/Layout";
 import { Loading } from "./components/ui";
 import HomePage from "./pages/HomePage";
@@ -13,6 +14,22 @@ const ComparePage = lazy(() => import("./pages/ComparePage"));
 const MatchesPage = lazy(() => import("./pages/MatchesPage"));
 const MatchDetailPage = lazy(() => import("./pages/MatchDetailPage"));
 const CoveragePage = lazy(() => import("./pages/CoveragePage"));
+const LoginPage = lazy(() => import("./pages/AuthPages").then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() =>
+  import("./pages/AuthPages").then((m) => ({ default: m.RegisterPage })),
+);
+const AccountPage = lazy(() =>
+  import("./pages/AccountPages").then((m) => ({ default: m.AccountPage })),
+);
+const FavoritesPage = lazy(() =>
+  import("./pages/AccountPages").then((m) => ({ default: m.FavoritesPage })),
+);
+const SavedComparisonsPage = lazy(() =>
+  import("./pages/AccountPages").then((m) => ({ default: m.SavedComparisonsPage })),
+);
+const SavedComparisonPage = lazy(() =>
+  import("./pages/AccountPages").then((m) => ({ default: m.SavedComparisonPage })),
+);
 
 export default function App() {
   return (
@@ -26,6 +43,40 @@ export default function App() {
           <Route path="matches" element={<MatchesPage />} />
           <Route path="matches/:matchId" element={<MatchDetailPage />} />
           <Route path="coverage" element={<CoveragePage />} />
+          <Route path="login" element={<LoginPage />} />
+          <Route path="register" element={<RegisterPage />} />
+          <Route
+            path="account"
+            element={
+              <RequireAuth>
+                <AccountPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="favorites"
+            element={
+              <RequireAuth>
+                <FavoritesPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="saved"
+            element={
+              <RequireAuth>
+                <SavedComparisonsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="saved/:comparisonId"
+            element={
+              <RequireAuth>
+                <SavedComparisonPage />
+              </RequireAuth>
+            }
+          />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

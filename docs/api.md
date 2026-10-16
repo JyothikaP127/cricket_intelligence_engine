@@ -1,8 +1,9 @@
 # Cricket Intelligence API (v1)
 
 Base path: `/api/v1`. Interactive documentation: `/docs` (Swagger UI) and `/redoc`; the schema is
-`/openapi.json` (enabled by default except in production). All endpoints are `GET`, read-only,
-and return JSON.
+`/openapi.json` (enabled by default except in production). All statistics endpoints are public,
+read-only `GET`s returning JSON; only the [account endpoints](#accounts) (`/auth/*`, `/me/*`)
+change data, and they require a session.
 
 Statistics come from the imported **Cricsheet** ball-by-ball data (men's international Test, ODI
 and T20I; locally matches starting **2023-01-01 or later**). They are **not complete career
@@ -37,8 +38,12 @@ send your own `X-Request-ID` to correlate):
 
 | Status | Codes |
 |---|---|
-| 404 | `player_not_found`, `match_not_found`, `not_found` (unknown path) |
-| 422 | `validation_error` (bad type/enum/range; `details` lists `loc`, `msg`, `type`), `unknown_parameter`, `repeated_parameter`, `invalid_date_range`, `format_required`, `invalid_filter`, `unknown_team`, `unknown_venue`, `same_player`, `phase_not_available`, `invalid_query` |
+| 401 | `not_authenticated`, `session_expired`, `session_revoked`, `invalid_credentials` (accounts only) |
+| 403 | `csrf_failed`, `origin_not_allowed` (accounts only) |
+| 404 | `player_not_found`, `match_not_found`, `comparison_not_found`, `not_found` (unknown path) |
+| 409 | `email_taken`, `limit_reached` (accounts only) |
+| 422 | `validation_error` (bad type/enum/range; `details` lists `loc`, `msg`, `type`), `unknown_parameter`, `repeated_parameter`, `invalid_date_range`, `format_required`, `invalid_filter`, `unknown_team`, `unknown_venue`, `same_player`, `phase_not_available`, `invalid_query`, `weak_password` (`details` lists each rule broken) |
+| 429 | `too_many_attempts` (login/registration rate limit; `Retry-After` header in seconds) |
 | 503 | `database_unavailable` (connection failure; no driver details are returned), `database_not_configured` |
 | 500 | `internal_error` (details only in server logs) |
 
@@ -156,6 +161,48 @@ GET /api/v1/matches/1384429
     {"batting_team": {"name": "Bangladesh"}, "total": 282, "wickets": 7, "overs": "41.1", …}]}
 ```
 
+### Accounts
+
+Design, cookie/CSRF details and limitations: [security.md](security.md). Sessions use two
+`HttpOnly` cookies set by the API (`ci_access`, `ci_refresh`); browsers must send requests with
+credentials (`fetch(..., {credentials: "include"})`). Every **unsafe** request (`POST`, `PUT`,
+`PATCH`, `DELETE`) that uses a session must include the header `X-CSRF-Token: <csrf_token>` from
+the latest session response, and if it carries an `Origin` header that origin must be the API's
+own or listed in `CORS_ORIGINS`. Request bodies reject unknown fields (422).
+
+| Endpoint | Purpose | Success |
+|---|---|---|
+| `POST /auth/register` | Body `{email, password, display_name?}`; creates the account and logs in | 201 `SessionResponse` |
+| `POST /auth/login` | Body `{email, password}` | 200 `SessionResponse` |
+| `GET /auth/session` | Current user (needs a valid access cookie) | 200 `SessionResponse` |
+| `POST /auth/refresh` | Rotates both cookies using the refresh cookie (no CSRF header; Origin-checked) | 200 `SessionResponse` |
+| `POST /auth/logout` | Ends this session, clears cookies (CSRF required) | 204 |
+| `POST /auth/logout-all` | Ends every session of the user | 204 |
+| `GET /me/favorites` | Favourite players with formats, matches and last match date in the imported data | 200 |
+| `PUT /me/favorites/{player_id}` | Add (idempotent) | 201 created / 200 already a favourite |
+| `DELETE /me/favorites/{player_id}` | Remove (idempotent) | 204 |
+| `GET /me/comparisons` | Saved comparisons, newest update first (`page`, `page_size`) | 200 |
+| `POST /me/comparisons` | Save a configuration (max 200 per user) | 201 |
+| `GET /me/comparisons/{id}` | One saved configuration | 200 |
+| `PATCH /me/comparisons/{id}` | Change title or any filter (same validation as POST) | 200 |
+| `DELETE /me/comparisons/{id}` | Delete | 204 |
+| `GET /me/comparisons/{id}/result` | `{saved, result}`; `result` is recomputed now and identical to `GET /compare` with the same parameters | 200 |
+
+`SessionResponse` is `{user: {id, email, display_name, created_at}, csrf_token,
+access_expires_at, session_expires_at}`; password hashes and tokens are never returned.
+A saved comparison body uses the same shared filters as `/compare`:
+
+```json
+{"title": "Openers 2024", "player_a": "ba607b88", "player_b": "a343262c", "format": "odi",
+ "from": "2024-01-01", "to": null, "opponent": null, "venue": null, "innings": null, "phase": null}
+```
+
+Errors: login failures are always 401 `invalid_credentials` ("Invalid email or password.");
+registering an existing email is 409 `email_taken`; another user's comparison is 404
+`comparison_not_found`; unknown players are 404 `player_not_found`; the same player twice is 422
+`same_player`; `phase` with `format=test` is 422 `phase_not_available`; a 201st saved comparison
+is 409 `limit_reached`; a missing/expired/revoked session is 401 (refresh once, then log in).
+
 ### Meta and health
 
 `GET /api/v1` returns the API version and `data_source` (Cricsheet attribution); `GET /health`
@@ -183,5 +230,6 @@ existing indexes (< 1 ms). No caching was added because these timings do not nee
 cd backend
 python -m pytest tests/test_api_stats.py   # API against real fixtures in TEST_DATABASE_URL
 python -m pytest tests/test_api_params.py  # validation and error behaviour (no database)
+python -m pytest tests/test_auth_db.py     # accounts, sessions, favourites, saved comparisons
 python -m uvicorn app.main:create_app --factory --reload   # then open http://localhost:8000/docs
 ```

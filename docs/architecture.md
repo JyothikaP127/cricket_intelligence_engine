@@ -348,11 +348,29 @@ frontend/
   client, null rendering, debounced/stale search, shared comparison parameters, filters,
   pagination, scorecards, error/empty states.
 
+## Accounts (Phase 7)
+
+Full design and limitations: [security.md](security.md).
+
+- **Schema (migration `0004`).** `users` (email unique case-insensitively, Argon2id hash),
+  `user_sessions` (one per login; revocation reason), `refresh_tokens` (SHA-256 hashes, rotation
+  chain), `auth_attempts` (hashed rate-limit keys), `favorite_players` (PK `user_id, person_id`)
+  and `saved_comparisons` (configuration only, with check constraints mirroring the API rules:
+  different players, valid format, date order, innings 1–4, no phase for Tests). All user rows
+  cascade on user deletion; player references use Cricsheet IDs.
+- **Code.** `app/auth/` holds `passwords.py` (hashing, policy), `tokens.py` (JWT, refresh
+  tokens, CSRF HMAC), `service.py` (database operations, rate limits) and `http.py` (cookies,
+  Origin check, the `CurrentUserDep` dependency that authenticates and enforces CSRF).
+  Routers: `api/v1/auth.py` and `api/v1/me.py`. Saved comparisons re-run through the same
+  `run_comparison` function as `/compare`, so results always match the public endpoint.
+- **Frontend.** `src/auth/AuthContext.tsx` (session restore, single in-flight refresh, expiry
+  handling), `RequireAuth` (redirect to `/login?next=` with internal paths only), account pages
+  in `src/pages/AuthPages.tsx` and `AccountPages.tsx`, and `components/AccountActions.tsx`
+  (favourite toggle, save panel). The API client sends `credentials: "include"` and the
+  in-memory CSRF token on writes.
+
 ## Future features
 
-- **Authentication (Phase 7):** email + password (hashed with a modern
-  algorithm such as Argon2/bcrypt), short-lived JWT access tokens.
-  Favorites and saved comparisons reference player IDs.
 - **AI assistant (Phase 9, after core analytics):** the backend calls the
   Claude API with *tools* that hit our own stats services, so answers about
   site statistics quote verified numbers and cite their coverage. General
@@ -369,6 +387,6 @@ frontend/
 | 4 | Statistics engine: batting, bowling, fielding, scorecards, splits, form, head-to-head, reconciliation ✅ |
 | 5 | Statistics API: search, profiles, stats, history, form, splits, shared-filter comparison, matchups, matches ✅ |
 | 6 | Frontend: home, player search/profiles, comparison, matches/scorecards, coverage ✅ |
-| 7 | Accounts, favorites, saved comparisons |
+| 7 | Accounts (Argon2id, cookie sessions, CSRF, rate limits), favourites, saved comparisons ✅ |
 | 8 | Production deployment and production-sized import |
 | 9 | AI assistant |
