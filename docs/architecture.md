@@ -1,7 +1,8 @@
 # Architecture
 
 Status: approved in Phase 1; backend foundation (Phase 2), Cricsheet ingestion (Phase 3) and the
-statistics engine (Phase 4) and statistics API (Phase 5) implemented (2026-10-16).
+statistics engine (Phase 4), statistics API (Phase 5) and frontend (Phase 6) implemented
+(2026-10-16).
 
 ## Overview
 
@@ -86,7 +87,7 @@ statistics engine (Phase 4) and statistics API (Phase 5) implemented (2026-10-16
 │   │   └── ingest/             Cricsheet pipeline (see "Data ingestion" below)
 │   └── tests/                  unit, API, ingest, PostgreSQL integration;
 │                               fixtures/cricsheet/ = small real Cricsheet extract
-├── frontend/      (Phase 6) Vite app
+├── frontend/      React app (see "Frontend" below)
 ├── data/raw/      local downloads (gitignored)
 ├── data/processed/ local intermediates (gitignored)
 └── transcripts/   exported conversation transcripts and HTML pages
@@ -311,6 +312,42 @@ HTTP request
   alias table, listing/lookups use existing indexes; **no new indexes or caching were needed**
   (timings in api.md).
 
+## Frontend (Phase 6)
+
+```
+frontend/
+├── index.html, vite.config.ts (dev/preview proxy, Vitest), eslint.config.js, tsconfig.json
+├── src/api/       client.ts (base URL, parameter cleaning, error envelope → ApiError),
+│                  endpoints.ts (typed functions), schema.ts (generated from openapi.json)
+├── src/lib/       useApi (abort + ignore stale responses, retry), filters (URL state and
+│                  validation), format (null → "—", cricket notation; no calculations)
+├── src/components/ Layout (nav, skip link, footer attribution), ui (states, pagination, tiles),
+│                  EntityPicker (accessible async combobox), StatPanels, Charts, Scorecard, Filters
+└── src/pages/     Home, Players, Player (summary / form / history / splits), Compare, Matches,
+                   MatchDetail, Coverage, NotFound — route-level code splitting
+```
+
+- **Data flow.** Pages keep filters in the URL (shareable, back-button friendly), validate them
+  (dates, IDs, formats, innings, phase only for ODI/T20I) and call the API only with valid
+  values. `useApi` aborts superseded requests and ignores late responses, so stale search
+  results never overwrite newer ones.
+- **No calculations.** Every number comes from the API. The frontend only formats values: `null`
+  renders as "—" (with a screen-reader "not available"), never 0, and charts draw a missing value
+  as a gap.
+- **Comparison.** The compare form edits ONE shared filter set and sends it once with both player
+  IDs (`/compare?player_a=&player_b=&format=…`); the effective filters echoed by the API, each
+  side's sample size and the API's notes are displayed. Same-player selection is blocked before
+  any request.
+- **Accessibility.** Semantic landmarks, skip link, breadcrumbs, labelled controls, ARIA tabs and
+  combobox with keyboard support, table captions and row headers, visible focus outlines, live
+  regions for loading and errors, chart figures with captions (values are also in tables).
+  ESLint `jsx-a11y` rules are part of `npm run lint`.
+- **Configuration.** `VITE_API_BASE_URL` (empty = same origin via the Vite proxy) and
+  `API_PROXY_TARGET`; both documented in `.env.example`.
+- **Tests.** Vitest + Testing Library with mocked `fetch` (never used by the app itself): API
+  client, null rendering, debounced/stale search, shared comparison parameters, filters,
+  pagination, scorecards, error/empty states.
+
 ## Future features
 
 - **Authentication (Phase 7):** email + password (hashed with a modern
@@ -331,7 +368,7 @@ HTTP request
 | 3 | Cricsheet ingestion: downloader, schema (migration 0002), parser, validator, loader, CLI, data-quality report, 2023+ import ✅ |
 | 4 | Statistics engine: batting, bowling, fielding, scorecards, splits, form, head-to-head, reconciliation ✅ |
 | 5 | Statistics API: search, profiles, stats, history, form, splits, shared-filter comparison, matchups, matches ✅ |
-| 6 | Frontend: search, profile, comparison, charts |
+| 6 | Frontend: home, player search/profiles, comparison, matches/scorecards, coverage ✅ |
 | 7 | Accounts, favorites, saved comparisons |
 | 8 | Production deployment and production-sized import |
 | 9 | AI assistant |

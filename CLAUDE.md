@@ -34,6 +34,8 @@ Build Cricket Intelligence, a full-stack cricket analytics application.
   Imports are idempotent and per-match transactional; never edit imported data by hand.
 - Statistic definitions live in `docs/statistics-definitions.md`; update it
   and its tests together.
+- Frontend: `frontend/` uses only the API (never compute statistics client-side); render null
+  as "—". After API changes run `python scripts/export_openapi.py` and `npm run gen:api`.
 - API: `backend/app/api/v1/` (reference in `docs/api.md`). Reuse `StatsService`; never
   compute statistics in routers. Comparisons must keep one shared filter set.
 - Statistics engine: `backend/app/services/stats/` (pure rules + read-only SQL). Verify

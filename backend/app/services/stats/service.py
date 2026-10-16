@@ -391,6 +391,8 @@ class StatsService:
                 *(r.player_id for r in card.batting),
                 *(r.player_id for r in card.bowling),
                 *card.did_not_bat,
+                # Fielders can be substitutes who are in neither squad.
+                *(f for r in card.batting for f in r.fielder_ids if f),
             ]
         }
         return MatchSummary(

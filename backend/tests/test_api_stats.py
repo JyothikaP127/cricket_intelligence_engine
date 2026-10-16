@@ -562,6 +562,12 @@ def test_match_detail_matches_phase4_scorecards(client: TestClient, engine: Engi
         r for c in body["innings"] for r in c["batting"] if r["player"]["name"] == "AD Mathews"
     )
     assert mathews["dismissal_kind"] == "timed out" and mathews["bowler"] is None
+    # Every named fielder (including substitutes outside both squads) has a display name.
+    for card in body["innings"]:
+        for row in card["batting"]:
+            for fielder in row["fielders"]:
+                if fielder is not None:
+                    assert fielder["name"] != fielder["id"], fielder
     tie = ok(client.get("/api/v1/matches/1187669"))
     assert tie["result"] == "Match tied (England won the super over)"
     assert [c["is_super_over"] for c in tie["innings"]] == [False, False, True, True]

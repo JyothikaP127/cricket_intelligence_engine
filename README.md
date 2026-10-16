@@ -6,10 +6,9 @@ head-to-head analysis, match exploration, favorites, and an AI assistant.
 Initial formats: men's international **Test**, **ODI** and **T20I**, kept
 separate throughout the application.
 
-> **Status:** Phase 5 — public read-only statistics API (`/api/v1`): player search,
-> profiles, statistics, match history, recent form, splits, shared-filter comparisons,
-> batter-v-bowler matchups, match search and scorecards. No frontend yet. See the
-> [phased plan](docs/architecture.md#phased-plan).
+> **Status:** Phase 6 — React frontend (search, player profiles, comparisons, matches,
+> scorecards, coverage) on top of the statistics API. Authentication, favourites, the AI
+> assistant and deployment come later. See the [phased plan](docs/architecture.md#phased-plan).
 
 ## Requirements
 - All statistics must be calculated from verified match data.
@@ -36,7 +35,7 @@ Alembic · PostgreSQL · pytest
 ## Repository layout
 ```
 backend/      FastAPI app, Cricsheet ingestion (app/ingest), Alembic migrations, tests
-frontend/     React + Vite app                     (from Phase 6)
+frontend/     React + TypeScript + Vite + Tailwind + Recharts web app
 docs/         project documentation
 data/raw/     local Cricsheet downloads — gitignored
 data/processed/ data-quality reports — gitignored
@@ -45,7 +44,7 @@ transcripts/  exported development transcripts
 
 ## Local prerequisites
 - Python 3.11 (use `python`, not the older `py` launcher target, in a virtual environment)
-- Node.js 20+ (developed on 24)
+- Node.js 20+ (developed on 24) and npm
 - PostgreSQL (developed on 18)
 
 ## Configuration
@@ -255,6 +254,51 @@ curl "http://localhost:8000/api/v1/matches/1384429"
 Statistics reflect the imported Cricsheet matches (locally from 2023-01-01) and are not complete
 career records; responses include `coverage` and `source` (Cricsheet, ODC-BY 1.0). Unavailable
 rates are `null`. Unknown or repeated query parameters return 422.
+
+## Frontend (web app)
+
+`frontend/` is a React + TypeScript + Vite + Tailwind CSS + Recharts app that calls the
+statistics API; it never calculates or invents statistics. Pages: Home, Players (search and
+profiles with summary, recent form, match history and splits), Compare, Matches (search and
+scorecards) and Coverage & About.
+
+### Run the backend and frontend together (local development)
+
+```bash
+# Terminal 1 — API (from backend/, virtual environment active, .env configured)
+python -m uvicorn app.main:create_app --factory --reload --port 8000
+
+# Terminal 2 — web app (from frontend/)
+npm ci                # first time only (exact versions from package-lock.json)
+npm run dev           # http://localhost:5173
+```
+
+The Vite dev server proxies `/api` and `/health` to `API_PROXY_TARGET`
+(default `http://localhost:8000`), so leave `VITE_API_BASE_URL` empty locally. For a separately
+hosted production frontend set `VITE_API_BASE_URL` to the public API URL at build time and add the
+frontend's origin to the backend's `CORS_ORIGINS`.
+
+### Frontend checks
+
+```bash
+npm run typecheck     # TypeScript (strict)
+npm run lint          # ESLint incl. React hooks and jsx-a11y accessibility rules
+npm run format:check  # Prettier
+npm test              # Vitest + Testing Library (mocked API responses only)
+npm run build         # production build in frontend/dist
+npm run preview       # serve the build on http://localhost:4173 (same /api proxy)
+```
+
+### Typed API contract
+
+TypeScript types are generated from the backend's OpenAPI schema:
+
+```bash
+cd backend && python scripts/export_openapi.py   # writes frontend/src/api/openapi.json
+cd ../frontend && npm run gen:api                 # regenerates src/api/schema.ts
+```
+
+`backend/tests/test_openapi_snapshot.py` fails if the committed schema is out of date.
 
 ## Data and attribution
 Ball-by-ball data from [Cricsheet](https://cricsheet.org), licensed under the

@@ -1,0 +1,4818 @@
+{
+  "components": {
+    "schemas": {
+      "ApiInfo": {
+        "properties": {
+          "api_version": {
+            "title": "Api Version",
+            "type": "string"
+          },
+          "data_source": {
+            "$ref": "#/components/schemas/DataSource"
+          },
+          "docs_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Docs Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "api_version",
+          "docs_url",
+          "data_source"
+        ],
+        "title": "ApiInfo",
+        "type": "object"
+      },
+      "AppliedFilters": {
+        "description": "The filters actually applied (echoed back so results are never ambiguous).",
+        "properties": {
+          "combined": {
+            "default": false,
+            "title": "Combined",
+            "type": "boolean"
+          },
+          "date_rule": {
+            "default": "match start date, inclusive",
+            "title": "Date Rule",
+            "type": "string"
+          },
+          "format": {
+            "description": "test | odi | t20i, or 'all' for an explicit combined total",
+            "title": "Format",
+            "type": "string"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "innings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Innings"
+          },
+          "opponent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VenueRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "title": "AppliedFilters",
+        "type": "object"
+      },
+      "BattingRowOut": {
+        "properties": {
+          "balls_faced": {
+            "title": "Balls Faced",
+            "type": "integer"
+          },
+          "bowler": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dismissal_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismissal Kind"
+          },
+          "fielders": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PlayerRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Fielders",
+            "type": "array"
+          },
+          "fours": {
+            "title": "Fours",
+            "type": "integer"
+          },
+          "not_out": {
+            "title": "Not Out",
+            "type": "boolean"
+          },
+          "player": {
+            "$ref": "#/components/schemas/PlayerRef"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "sixes": {
+            "title": "Sixes",
+            "type": "integer"
+          },
+          "strike_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strike Rate"
+          }
+        },
+        "required": [
+          "player",
+          "position",
+          "runs",
+          "balls_faced",
+          "fours",
+          "sixes",
+          "strike_rate",
+          "not_out",
+          "dismissal_kind",
+          "bowler",
+          "fielders"
+        ],
+        "title": "BattingRowOut",
+        "type": "object"
+      },
+      "BattingStats": {
+        "properties": {
+          "average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average"
+          },
+          "balls_faced": {
+            "title": "Balls Faced",
+            "type": "integer"
+          },
+          "boundary_percentage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boundary Percentage"
+          },
+          "dismissals": {
+            "title": "Dismissals",
+            "type": "integer"
+          },
+          "dot_ball_percentage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dot Ball Percentage"
+          },
+          "dots": {
+            "title": "Dots",
+            "type": "integer"
+          },
+          "ducks": {
+            "title": "Ducks",
+            "type": "integer"
+          },
+          "fifties": {
+            "title": "Fifties",
+            "type": "integer"
+          },
+          "fours": {
+            "title": "Fours",
+            "type": "integer"
+          },
+          "highest_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highest Score"
+          },
+          "highest_score_not_out": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highest Score Not Out"
+          },
+          "hundreds": {
+            "title": "Hundreds",
+            "type": "integer"
+          },
+          "innings": {
+            "title": "Innings",
+            "type": "integer"
+          },
+          "not_outs": {
+            "title": "Not Outs",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "sixes": {
+            "title": "Sixes",
+            "type": "integer"
+          },
+          "strike_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strike Rate"
+          }
+        },
+        "required": [
+          "innings",
+          "not_outs",
+          "dismissals",
+          "runs",
+          "balls_faced",
+          "fours",
+          "sixes",
+          "dots",
+          "highest_score",
+          "highest_score_not_out",
+          "fifties",
+          "hundreds",
+          "ducks",
+          "average",
+          "strike_rate",
+          "dot_ball_percentage",
+          "boundary_percentage"
+        ],
+        "title": "BattingStats",
+        "type": "object"
+      },
+      "BowlingRowOut": {
+        "properties": {
+          "dots": {
+            "title": "Dots",
+            "type": "integer"
+          },
+          "economy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Economy"
+          },
+          "legal_balls": {
+            "title": "Legal Balls",
+            "type": "integer"
+          },
+          "maidens": {
+            "title": "Maidens",
+            "type": "integer"
+          },
+          "noballs": {
+            "title": "Noballs",
+            "type": "integer"
+          },
+          "overs": {
+            "title": "Overs",
+            "type": "string"
+          },
+          "player": {
+            "$ref": "#/components/schemas/PlayerRef"
+          },
+          "runs_conceded": {
+            "title": "Runs Conceded",
+            "type": "integer"
+          },
+          "wickets": {
+            "title": "Wickets",
+            "type": "integer"
+          },
+          "wides": {
+            "title": "Wides",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "player",
+          "overs",
+          "legal_balls",
+          "maidens",
+          "runs_conceded",
+          "wickets",
+          "wides",
+          "noballs",
+          "dots",
+          "economy"
+        ],
+        "title": "BowlingRowOut",
+        "type": "object"
+      },
+      "BowlingStats": {
+        "properties": {
+          "average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average"
+          },
+          "best_innings_runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Innings Runs"
+          },
+          "best_innings_wickets": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Innings Wickets"
+          },
+          "best_match_runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Match Runs"
+          },
+          "best_match_wickets": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Match Wickets"
+          },
+          "deliveries": {
+            "title": "Deliveries",
+            "type": "integer"
+          },
+          "dot_ball_percentage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dot Ball Percentage"
+          },
+          "dots": {
+            "title": "Dots",
+            "type": "integer"
+          },
+          "economy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Economy"
+          },
+          "five_wicket_innings": {
+            "title": "Five Wicket Innings",
+            "type": "integer"
+          },
+          "four_wicket_innings": {
+            "title": "Four Wicket Innings",
+            "type": "integer"
+          },
+          "innings": {
+            "title": "Innings",
+            "type": "integer"
+          },
+          "legal_balls": {
+            "title": "Legal Balls",
+            "type": "integer"
+          },
+          "maidens": {
+            "title": "Maidens",
+            "type": "integer"
+          },
+          "noballs": {
+            "title": "Noballs",
+            "type": "integer"
+          },
+          "overs": {
+            "title": "Overs",
+            "type": "string"
+          },
+          "runs_conceded": {
+            "title": "Runs Conceded",
+            "type": "integer"
+          },
+          "strike_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strike Rate"
+          },
+          "wickets": {
+            "title": "Wickets",
+            "type": "integer"
+          },
+          "wides": {
+            "title": "Wides",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "innings",
+          "deliveries",
+          "legal_balls",
+          "overs",
+          "runs_conceded",
+          "wickets",
+          "maidens",
+          "wides",
+          "noballs",
+          "dots",
+          "best_innings_wickets",
+          "best_innings_runs",
+          "best_match_wickets",
+          "best_match_runs",
+          "four_wicket_innings",
+          "five_wicket_innings",
+          "average",
+          "economy",
+          "strike_rate",
+          "dot_ball_percentage"
+        ],
+        "title": "BowlingStats",
+        "type": "object"
+      },
+      "ComparisonResponse": {
+        "properties": {
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/AppliedFilters",
+            "description": "Applied identically to both players"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/ComparisonSideOut"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Players",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DataSource"
+          }
+        },
+        "required": [
+          "filters",
+          "players",
+          "notes",
+          "coverage",
+          "source"
+        ],
+        "title": "ComparisonResponse",
+        "type": "object"
+      },
+      "ComparisonSideOut": {
+        "properties": {
+          "batting": {
+            "$ref": "#/components/schemas/BattingStats"
+          },
+          "bowling": {
+            "$ref": "#/components/schemas/BowlingStats"
+          },
+          "fielding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldingStats"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when a phase filter is applied"
+          },
+          "player": {
+            "$ref": "#/components/schemas/PlayerRef"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/Sample"
+          },
+          "team_record": {
+            "$ref": "#/components/schemas/TeamRecordStats"
+          }
+        },
+        "required": [
+          "player",
+          "sample",
+          "batting",
+          "bowling",
+          "fielding",
+          "team_record"
+        ],
+        "title": "ComparisonSideOut",
+        "type": "object"
+      },
+      "Coverage": {
+        "description": "What the statistics are based on. Not a complete career record.",
+        "properties": {
+          "dataset": {
+            "description": "Imported matches per format",
+            "items": {
+              "$ref": "#/components/schemas/FormatCoverage"
+            },
+            "title": "Dataset",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dataset",
+          "notes"
+        ],
+        "title": "Coverage",
+        "type": "object"
+      },
+      "CoverageResponse": {
+        "properties": {
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DataSource"
+          }
+        },
+        "required": [
+          "coverage",
+          "source"
+        ],
+        "title": "CoverageResponse",
+        "type": "object"
+      },
+      "DataSource": {
+        "properties": {
+          "attribution": {
+            "title": "Attribution",
+            "type": "string"
+          },
+          "licence": {
+            "title": "Licence",
+            "type": "string"
+          },
+          "licence_url": {
+            "title": "Licence Url",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url",
+          "licence",
+          "licence_url",
+          "attribution"
+        ],
+        "title": "DataSource",
+        "type": "object"
+      },
+      "DatabaseCheck": {
+        "properties": {
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "unavailable",
+              "not_configured"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "DatabaseCheck",
+        "type": "object"
+      },
+      "ErrorBody": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "ExtrasOut": {
+        "properties": {
+          "byes": {
+            "title": "Byes",
+            "type": "integer"
+          },
+          "legbyes": {
+            "title": "Legbyes",
+            "type": "integer"
+          },
+          "noballs": {
+            "title": "Noballs",
+            "type": "integer"
+          },
+          "penalty": {
+            "title": "Penalty",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "wides": {
+            "title": "Wides",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "wides",
+          "noballs",
+          "byes",
+          "legbyes",
+          "penalty",
+          "total"
+        ],
+        "title": "ExtrasOut",
+        "type": "object"
+      },
+      "FallOfWicketOut": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "over": {
+            "title": "Over",
+            "type": "string"
+          },
+          "player": {
+            "$ref": "#/components/schemas/PlayerRef"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "wicket_number": {
+            "title": "Wicket Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "wicket_number",
+          "player",
+          "kind",
+          "score",
+          "over"
+        ],
+        "title": "FallOfWicketOut",
+        "type": "object"
+      },
+      "FieldingStats": {
+        "properties": {
+          "catches": {
+            "title": "Catches",
+            "type": "integer"
+          },
+          "catches_as_substitute": {
+            "title": "Catches As Substitute",
+            "type": "integer"
+          },
+          "caught_and_bowled": {
+            "title": "Caught And Bowled",
+            "type": "integer"
+          },
+          "run_out_involvements": {
+            "title": "Run Out Involvements",
+            "type": "integer"
+          },
+          "run_outs_as_substitute": {
+            "title": "Run Outs As Substitute",
+            "type": "integer"
+          },
+          "stumpings": {
+            "title": "Stumpings",
+            "type": "integer"
+          },
+          "stumpings_as_substitute": {
+            "title": "Stumpings As Substitute",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "catches",
+          "caught_and_bowled",
+          "stumpings",
+          "run_out_involvements",
+          "catches_as_substitute",
+          "stumpings_as_substitute",
+          "run_outs_as_substitute"
+        ],
+        "title": "FieldingStats",
+        "type": "object"
+      },
+      "FormatAppearanceOut": {
+        "properties": {
+          "first_match_date": {
+            "format": "date",
+            "title": "First Match Date",
+            "type": "string"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "last_match_date": {
+            "format": "date",
+            "title": "Last Match Date",
+            "type": "string"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          },
+          "teams": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "format",
+          "matches",
+          "first_match_date",
+          "last_match_date",
+          "teams"
+        ],
+        "title": "FormatAppearanceOut",
+        "type": "object"
+      },
+      "FormatCoverage": {
+        "properties": {
+          "first_match_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Match Date"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "last_match_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Match Date"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "format",
+          "matches",
+          "first_match_date",
+          "last_match_date"
+        ],
+        "title": "FormatCoverage",
+        "type": "object"
+      },
+      "FormatName": {
+        "description": "Accepted ``format`` values (lower case, as in the ingestion CLI).",
+        "enum": [
+          "test",
+          "odi",
+          "t20i"
+        ],
+        "title": "FormatName",
+        "type": "string"
+      },
+      "FormatStats": {
+        "properties": {
+          "batting": {
+            "$ref": "#/components/schemas/BattingStats"
+          },
+          "bowling": {
+            "$ref": "#/components/schemas/BowlingStats"
+          },
+          "fielding": {
+            "$ref": "#/components/schemas/FieldingStats"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/Sample"
+          },
+          "team_record": {
+            "$ref": "#/components/schemas/TeamRecordStats"
+          }
+        },
+        "required": [
+          "format",
+          "sample",
+          "batting",
+          "bowling",
+          "fielding",
+          "team_record"
+        ],
+        "title": "FormatStats",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "properties": {
+          "environment": {
+            "title": "Environment",
+            "type": "string"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "status": {
+            "const": "ok",
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "service",
+          "version",
+          "environment"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "InningsBatting": {
+        "properties": {
+          "balls_faced": {
+            "title": "Balls Faced",
+            "type": "integer"
+          },
+          "dismissal_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismissal Kind"
+          },
+          "fours": {
+            "title": "Fours",
+            "type": "integer"
+          },
+          "innings_number": {
+            "title": "Innings Number",
+            "type": "integer"
+          },
+          "not_out": {
+            "title": "Not Out",
+            "type": "boolean"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "sixes": {
+            "title": "Sixes",
+            "type": "integer"
+          },
+          "strike_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strike Rate"
+          }
+        },
+        "required": [
+          "innings_number",
+          "runs",
+          "balls_faced",
+          "fours",
+          "sixes",
+          "not_out",
+          "dismissal_kind",
+          "strike_rate"
+        ],
+        "title": "InningsBatting",
+        "type": "object"
+      },
+      "InningsBowling": {
+        "properties": {
+          "economy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Economy"
+          },
+          "innings_number": {
+            "title": "Innings Number",
+            "type": "integer"
+          },
+          "legal_balls": {
+            "title": "Legal Balls",
+            "type": "integer"
+          },
+          "maidens": {
+            "title": "Maidens",
+            "type": "integer"
+          },
+          "noballs": {
+            "title": "Noballs",
+            "type": "integer"
+          },
+          "overs": {
+            "title": "Overs",
+            "type": "string"
+          },
+          "runs_conceded": {
+            "title": "Runs Conceded",
+            "type": "integer"
+          },
+          "wickets": {
+            "title": "Wickets",
+            "type": "integer"
+          },
+          "wides": {
+            "title": "Wides",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "innings_number",
+          "overs",
+          "legal_balls",
+          "maidens",
+          "runs_conceded",
+          "wickets",
+          "wides",
+          "noballs",
+          "economy"
+        ],
+        "title": "InningsBowling",
+        "type": "object"
+      },
+      "InningsScorecardOut": {
+        "properties": {
+          "batting": {
+            "items": {
+              "$ref": "#/components/schemas/BattingRowOut"
+            },
+            "title": "Batting",
+            "type": "array"
+          },
+          "batting_team": {
+            "$ref": "#/components/schemas/TeamRef"
+          },
+          "bowling": {
+            "items": {
+              "$ref": "#/components/schemas/BowlingRowOut"
+            },
+            "title": "Bowling",
+            "type": "array"
+          },
+          "bowling_team": {
+            "$ref": "#/components/schemas/TeamRef"
+          },
+          "declared": {
+            "title": "Declared",
+            "type": "boolean"
+          },
+          "did_not_bat": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerRef"
+            },
+            "title": "Did Not Bat",
+            "type": "array"
+          },
+          "extras": {
+            "$ref": "#/components/schemas/ExtrasOut"
+          },
+          "fall_of_wickets": {
+            "items": {
+              "$ref": "#/components/schemas/FallOfWicketOut"
+            },
+            "title": "Fall Of Wickets",
+            "type": "array"
+          },
+          "forfeited": {
+            "title": "Forfeited",
+            "type": "boolean"
+          },
+          "innings_number": {
+            "title": "Innings Number",
+            "type": "integer"
+          },
+          "is_super_over": {
+            "title": "Is Super Over",
+            "type": "boolean"
+          },
+          "legal_balls": {
+            "title": "Legal Balls",
+            "type": "integer"
+          },
+          "overs": {
+            "title": "Overs",
+            "type": "string"
+          },
+          "penalty_runs_post": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Penalty Runs Post"
+          },
+          "penalty_runs_pre": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Penalty Runs Pre"
+          },
+          "run_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Rate"
+          },
+          "target_overs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Overs"
+          },
+          "target_runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Runs"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "wickets": {
+            "title": "Wickets",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "innings_number",
+          "batting_team",
+          "bowling_team",
+          "is_super_over",
+          "declared",
+          "forfeited",
+          "total",
+          "wickets",
+          "overs",
+          "legal_balls",
+          "run_rate",
+          "extras",
+          "penalty_runs_pre",
+          "penalty_runs_post",
+          "target_runs",
+          "target_overs",
+          "batting",
+          "did_not_bat",
+          "bowling",
+          "fall_of_wickets"
+        ],
+        "title": "InningsScorecardOut",
+        "type": "object"
+      },
+      "MatchDetailResponse": {
+        "properties": {
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "data_version": {
+            "title": "Data Version",
+            "type": "string"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "event_match_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Match Number"
+          },
+          "event_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Name"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "id": {
+            "description": "Cricsheet match ID",
+            "title": "Id",
+            "type": "string"
+          },
+          "innings": {
+            "items": {
+              "$ref": "#/components/schemas/InningsScorecardOut"
+            },
+            "title": "Innings",
+            "type": "array"
+          },
+          "outcome_by_innings": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome By Innings"
+          },
+          "outcome_by_runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome By Runs"
+          },
+          "outcome_by_wickets": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome By Wickets"
+          },
+          "outcome_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome Method"
+          },
+          "outcome_result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome Result"
+          },
+          "result": {
+            "description": "Result as stated by the source",
+            "title": "Result",
+            "type": "string"
+          },
+          "season": {
+            "title": "Season",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DataSource"
+          },
+          "squads": {
+            "items": {
+              "$ref": "#/components/schemas/SquadOut"
+            },
+            "title": "Squads",
+            "type": "array"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamRef"
+            },
+            "title": "Teams",
+            "type": "array"
+          },
+          "toss_decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Toss Decision"
+          },
+          "toss_winner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VenueRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "format",
+          "start_date",
+          "end_date",
+          "season",
+          "event_name",
+          "event_match_number",
+          "teams",
+          "venue",
+          "city",
+          "toss_winner",
+          "toss_decision",
+          "winner",
+          "result",
+          "outcome_by_runs",
+          "outcome_by_wickets",
+          "outcome_by_innings",
+          "outcome_method",
+          "outcome_result",
+          "data_version",
+          "squads",
+          "innings",
+          "source"
+        ],
+        "title": "MatchDetailResponse",
+        "type": "object"
+      },
+      "MatchHistoryResponse": {
+        "properties": {
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/AppliedFilters"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MatchPerformanceOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "order": {
+            "title": "Order",
+            "type": "string"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          },
+          "player": {
+            "$ref": "#/components/schemas/PlayerRef"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DataSource"
+          }
+        },
+        "required": [
+          "player",
+          "filters",
+          "order",
+          "items",
+          "pagination",
+          "coverage",
+          "source"
+        ],
+        "title": "MatchHistoryResponse",
+        "type": "object"
+      },
+      "MatchListItem": {
+        "properties": {
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "event_match_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Match Number"
+          },
+          "event_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Name"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "id": {
+            "description": "Cricsheet match ID",
+            "title": "Id",
+            "type": "string"
+          },
+          "result": {
+            "description": "Result as stated by the source",
+            "title": "Result",
+            "type": "string"
+          },
+          "season": {
+            "title": "Season",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamRef"
+            },
+            "title": "Teams",
+            "type": "array"
+          },
+          "toss_decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Toss Decision"
+          },
+          "toss_winner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VenueRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "format",
+          "start_date",
+          "end_date",
+          "season",
+          "event_name",
+          "event_match_number",
+          "teams",
+          "venue",
+          "city",
+          "toss_winner",
+          "toss_decision",
+          "winner",
+          "result"
+        ],
+        "title": "MatchListItem",
+        "type": "object"
+      },
+      "MatchListResponse": {
+        "properties": {
+          "filters": {
+            "additionalProperties": true,
+            "title": "Filters",
+            "type": "object"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MatchListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "order": {
+            "title": "Order",
+            "type": "string"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DataSource"
+          }
+        },
+        "required": [
+          "filters",
+          "order",
+          "items",
+          "pagination",
+          "source"
+        ],
+        "title": "MatchListResponse",
+        "type": "object"
+      },
+      "MatchPerformanceOut": {
+        "properties": {
+          "batting": {
+            "items": {
+              "$ref": "#/components/schemas/InningsBatting"
+            },
+            "title": "Batting",
+            "type": "array"
+          },
+          "bowling": {
+            "items": {
+              "$ref": "#/components/schemas/InningsBowling"
+            },
+            "title": "Bowling",
+            "type": "array"
+          },
+          "did_not_bat": {
+            "title": "Did Not Bat",
+            "type": "boolean"
+          },
+          "did_not_bowl": {
+            "title": "Did Not Bowl",
+            "type": "boolean"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "match_id": {
+            "description": "Cricsheet match ID",
+            "title": "Match Id",
+            "type": "string"
+          },
+          "opponent": {
+            "$ref": "#/components/schemas/TeamRef"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "team": {
+            "$ref": "#/components/schemas/TeamRef"
+          },
+          "team_result": {
+            "title": "Team Result",
+            "type": "string"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VenueRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "match_id",
+          "format",
+          "start_date",
+          "team",
+          "opponent",
+          "venue",
+          "team_result",
+          "did_not_bat",
+          "did_not_bowl",
+          "batting",
+          "bowling"
+        ],
+        "title": "MatchPerformanceOut",
+        "type": "object"
+      },
+      "MatchupResponse": {
+        "properties": {
+          "batter": {
+            "$ref": "#/components/schemas/PlayerRef"
+          },
+          "bowler": {
+            "$ref": "#/components/schemas/PlayerRef"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/AppliedFilters"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DataSource"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/MatchupStats"
+          }
+        },
+        "required": [
+          "batter",
+          "bowler",
+          "filters",
+          "stats",
+          "coverage",
+          "source"
+        ],
+        "title": "MatchupResponse",
+        "type": "object"
+      },
+      "MatchupStats": {
+        "properties": {
+          "average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average"
+          },
+          "balls_faced": {
+            "title": "Balls Faced",
+            "type": "integer"
+          },
+          "dismissals": {
+            "description": "Dismissals of the batter credited to this bowler",
+            "title": "Dismissals",
+            "type": "integer"
+          },
+          "dots": {
+            "title": "Dots",
+            "type": "integer"
+          },
+          "fours": {
+            "title": "Fours",
+            "type": "integer"
+          },
+          "innings": {
+            "title": "Innings",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "sixes": {
+            "title": "Sixes",
+            "type": "integer"
+          },
+          "strike_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strike Rate"
+          }
+        },
+        "required": [
+          "innings",
+          "balls_faced",
+          "runs",
+          "dismissals",
+          "fours",
+          "sixes",
+          "dots",
+          "average",
+          "strike_rate"
+        ],
+        "title": "MatchupStats",
+        "type": "object"
+      },
+      "Order": {
+        "enum": [
+          "newest_first",
+          "oldest_first"
+        ],
+        "title": "Order",
+        "type": "string"
+      },
+      "Pagination": {
+        "properties": {
+          "has_next": {
+            "title": "Has Next",
+            "type": "boolean"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "total_pages": {
+            "title": "Total Pages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "page_size",
+          "total",
+          "total_pages",
+          "has_next"
+        ],
+        "title": "Pagination",
+        "type": "object"
+      },
+      "Phase": {
+        "enum": [
+          "powerplay",
+          "middle",
+          "death"
+        ],
+        "title": "Phase",
+        "type": "string"
+      },
+      "PlayerProfileResponse": {
+        "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "formats": {
+            "description": "Formats with imported matches",
+            "items": {
+              "$ref": "#/components/schemas/FormatAppearanceOut"
+            },
+            "title": "Formats",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "identifiers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "External IDs, e.g. {'cricinfo': '253802'}",
+            "title": "Identifiers",
+            "type": "object"
+          },
+          "in_register": {
+            "title": "In Register",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DataSource"
+          },
+          "unique_name": {
+            "title": "Unique Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "unique_name",
+          "in_register",
+          "aliases",
+          "identifiers",
+          "formats",
+          "coverage",
+          "source"
+        ],
+        "title": "PlayerProfileResponse",
+        "type": "object"
+      },
+      "PlayerRef": {
+        "properties": {
+          "id": {
+            "description": "Stable Cricsheet person ID",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "description": "Display name (Cricsheet unique name)",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PlayerRef",
+        "type": "object"
+      },
+      "PlayerSearchResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerSearchResult"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DataSource"
+          }
+        },
+        "required": [
+          "query",
+          "items",
+          "pagination",
+          "source"
+        ],
+        "title": "PlayerSearchResponse",
+        "type": "object"
+      },
+      "PlayerSearchResult": {
+        "properties": {
+          "formats": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Formats",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_match_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Match Date"
+          },
+          "match_quality": {
+            "description": "exact | prefix | contains",
+            "title": "Match Quality",
+            "type": "string"
+          },
+          "matched_on": {
+            "description": "id | identifier | alias",
+            "title": "Matched On",
+            "type": "string"
+          },
+          "matched_value": {
+            "title": "Matched Value",
+            "type": "string"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          },
+          "name": {
+            "description": "Name as used in match data (not unique)",
+            "title": "Name",
+            "type": "string"
+          },
+          "unique_name": {
+            "title": "Unique Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "unique_name",
+          "matched_on",
+          "matched_value",
+          "match_quality",
+          "formats",
+          "matches",
+          "last_match_date"
+        ],
+        "title": "PlayerSearchResult",
+        "type": "object"
+      },
+      "PlayerStatsResponse": {
+        "properties": {
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/AppliedFilters"
+          },
+          "player": {
+            "$ref": "#/components/schemas/PlayerRef"
+          },
+          "results": {
+            "description": "One entry per format (never mixed)",
+            "items": {
+              "$ref": "#/components/schemas/FormatStats"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DataSource"
+          }
+        },
+        "required": [
+          "player",
+          "filters",
+          "results",
+          "coverage",
+          "source"
+        ],
+        "title": "PlayerStatsResponse",
+        "type": "object"
+      },
+      "ReadinessChecks": {
+        "properties": {
+          "database": {
+            "$ref": "#/components/schemas/DatabaseCheck"
+          }
+        },
+        "required": [
+          "database"
+        ],
+        "title": "ReadinessChecks",
+        "type": "object"
+      },
+      "ReadinessResponse": {
+        "properties": {
+          "checks": {
+            "$ref": "#/components/schemas/ReadinessChecks"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "not_ready"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "checks"
+        ],
+        "title": "ReadinessResponse",
+        "type": "object"
+      },
+      "RecentFormResponse": {
+        "properties": {
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/AppliedFilters"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MatchPerformanceOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "order": {
+            "default": "oldest_first",
+            "description": "Items are in chronological order",
+            "title": "Order",
+            "type": "string"
+          },
+          "player": {
+            "$ref": "#/components/schemas/PlayerRef"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DataSource"
+          }
+        },
+        "required": [
+          "player",
+          "filters",
+          "limit",
+          "items",
+          "coverage",
+          "source"
+        ],
+        "title": "RecentFormResponse",
+        "type": "object"
+      },
+      "Sample": {
+        "description": "Sample size behind the numbers (compare these before comparing rates).",
+        "properties": {
+          "batting_innings": {
+            "title": "Batting Innings",
+            "type": "integer"
+          },
+          "bowling_innings": {
+            "title": "Bowling Innings",
+            "type": "integer"
+          },
+          "first_match_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Match Date"
+          },
+          "last_match_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Match Date"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "matches",
+          "batting_innings",
+          "bowling_innings",
+          "first_match_date",
+          "last_match_date"
+        ],
+        "title": "Sample",
+        "type": "object"
+      },
+      "SplitBy": {
+        "enum": [
+          "opponent",
+          "venue",
+          "innings",
+          "year",
+          "phase"
+        ],
+        "title": "SplitBy",
+        "type": "string"
+      },
+      "SplitRowOut": {
+        "properties": {
+          "batting": {
+            "$ref": "#/components/schemas/BattingStats"
+          },
+          "bowling": {
+            "$ref": "#/components/schemas/BowlingStats"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Team/venue ID, innings number, year or phase",
+            "title": "Key"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Team or venue name, phase name, ...",
+            "title": "Label"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "batting",
+          "bowling"
+        ],
+        "title": "SplitRowOut",
+        "type": "object"
+      },
+      "SplitsResponse": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/AppliedFilters"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "player": {
+            "$ref": "#/components/schemas/PlayerRef"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SplitRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DataSource"
+          }
+        },
+        "required": [
+          "player",
+          "by",
+          "filters",
+          "available",
+          "note",
+          "rows",
+          "coverage",
+          "source"
+        ],
+        "title": "SplitsResponse",
+        "type": "object"
+      },
+      "SquadOut": {
+        "properties": {
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerRef"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "team": {
+            "$ref": "#/components/schemas/TeamRef"
+          }
+        },
+        "required": [
+          "team",
+          "players"
+        ],
+        "title": "SquadOut",
+        "type": "object"
+      },
+      "TeamListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TeamOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        },
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "title": "TeamListResponse",
+        "type": "object"
+      },
+      "TeamOut": {
+        "properties": {
+          "formats": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Formats",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "matches",
+          "formats"
+        ],
+        "title": "TeamOut",
+        "type": "object"
+      },
+      "TeamRecordStats": {
+        "description": "Results of the player's team in the matches counted (not an individual statistic).",
+        "properties": {
+          "drawn": {
+            "title": "Drawn",
+            "type": "integer"
+          },
+          "lost": {
+            "title": "Lost",
+            "type": "integer"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          },
+          "no_result": {
+            "title": "No Result",
+            "type": "integer"
+          },
+          "super_over_wins": {
+            "title": "Super Over Wins",
+            "type": "integer"
+          },
+          "tied": {
+            "title": "Tied",
+            "type": "integer"
+          },
+          "won": {
+            "title": "Won",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "matches",
+          "won",
+          "lost",
+          "tied",
+          "drawn",
+          "no_result",
+          "super_over_wins"
+        ],
+        "title": "TeamRecordStats",
+        "type": "object"
+      },
+      "TeamRef": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "TeamRef",
+        "type": "object"
+      },
+      "VenueListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VenueOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        },
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "title": "VenueListResponse",
+        "type": "object"
+      },
+      "VenueOut": {
+        "properties": {
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "cricsheet_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cricsheet Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city",
+          "cricsheet_id",
+          "matches"
+        ],
+        "title": "VenueOut",
+        "type": "object"
+      },
+      "VenueRef": {
+        "properties": {
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "VenueRef",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "\nCricket analytics API for men's international **Test**, **ODI** and **T20I** cricket.\n\nStatistics are calculated from [Cricsheet](https://cricsheet.org) ball-by-ball data\n(ODC-BY 1.0) and cover only matches available there.\n",
+    "title": "Cricket Intelligence API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1": {
+      "get": {
+        "operationId": "api_info_api_v1_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Player or match not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid or unknown parameter"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Database unavailable"
+          }
+        },
+        "summary": "API information",
+        "tags": [
+          "meta"
+        ]
+      }
+    },
+    "/api/v1/compare": {
+      "get": {
+        "description": "Compare two players **under one shared set of filters**.\n\nThe filter parameters (`format`, `from`, `to`, `opponent`, `venue`, `innings`, `phase`) are given\nonce and applied identically to both players; there are no per-player filters, and unknown or\nrepeated parameters (e.g. `format_a`, or `format` twice) are rejected with 422. The applied\nfilters are echoed in `filters`. A single format is required (no cross-format comparisons).\n\nEach side reports its `sample` (matches and innings that qualified) so that differences in\nsample size are visible. A player with no qualifying data gets zero counts and `null` rates.",
+        "operationId": "compare_api_v1_compare_get",
+        "parameters": [
+          {
+            "description": "Cricsheet person ID",
+            "in": "query",
+            "name": "player_a",
+            "required": true,
+            "schema": {
+              "description": "Cricsheet person ID",
+              "pattern": "^[0-9a-f]{8}$",
+              "title": "Player A",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cricsheet person ID",
+            "in": "query",
+            "name": "player_b",
+            "required": true,
+            "schema": {
+              "description": "Cricsheet person ID",
+              "pattern": "^[0-9a-f]{8}$",
+              "title": "Player B",
+              "type": "string"
+            }
+          },
+          {
+            "description": "ODI/T20I phase applied to both",
+            "in": "query",
+            "name": "phase",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Phase"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ODI/T20I phase applied to both",
+              "title": "Phase"
+            }
+          },
+          {
+            "description": "test, odi or t20i",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FormatName"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "test, odi or t20i",
+              "title": "Format"
+            }
+          },
+          {
+            "description": "Earliest match start date (YYYY-MM-DD), inclusive",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Earliest match start date (YYYY-MM-DD), inclusive",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Latest match start date (YYYY-MM-DD), inclusive",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Latest match start date (YYYY-MM-DD), inclusive",
+              "title": "To"
+            }
+          },
+          {
+            "description": "Opponent team ID",
+            "in": "query",
+            "name": "opponent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opponent team ID",
+              "title": "Opponent"
+            }
+          },
+          {
+            "description": "Venue ID (see /venues)",
+            "in": "query",
+            "name": "venue",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Venue ID (see /venues)",
+              "title": "Venue"
+            }
+          },
+          {
+            "description": "Innings of the match (1-4)",
+            "in": "query",
+            "name": "innings",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 4,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Innings of the match (1-4)",
+              "title": "Innings"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Player or match not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid or unknown parameter"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Database unavailable"
+          }
+        },
+        "summary": "Compare two players",
+        "tags": [
+          "comparison"
+        ]
+      }
+    },
+    "/api/v1/coverage": {
+      "get": {
+        "description": "Imported matches per format with first/last start dates, known gaps, and attribution.",
+        "operationId": "get_coverage_api_v1_coverage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Player or match not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid or unknown parameter"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Database unavailable"
+          }
+        },
+        "summary": "Dataset coverage",
+        "tags": [
+          "matches"
+        ]
+      }
+    },
+    "/api/v1/matches": {
+      "get": {
+        "description": "Matches ordered by start date (then ID, so paging is stable).",
+        "operationId": "list_matches_api_v1_matches_get",
+        "parameters": [
+          {
+            "description": "test, odi or t20i",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FormatName"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "test, odi or t20i",
+              "title": "Format"
+            }
+          },
+          {
+            "description": "Earliest match start date (YYYY-MM-DD), inclusive",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Earliest match start date (YYYY-MM-DD), inclusive",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Latest match start date (YYYY-MM-DD), inclusive",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Latest match start date (YYYY-MM-DD), inclusive",
+              "title": "To"
+            }
+          },
+          {
+            "description": "Team ID (either side)",
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Team ID (either side)",
+              "title": "Team"
+            }
+          },
+          {
+            "description": "Venue ID (see /venues)",
+            "in": "query",
+            "name": "venue",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Venue ID (see /venues)",
+              "title": "Venue"
+            }
+          },
+          {
+            "description": "e.g. 2024 or 2023/24",
+            "in": "query",
+            "name": "season",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 16,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "e.g. 2024 or 2023/24",
+              "title": "Season"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Order",
+              "default": "newest_first"
+            }
+          },
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page (max 100)",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Items per page (max 100)",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Player or match not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid or unknown parameter"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Database unavailable"
+          }
+        },
+        "summary": "Search and list matches",
+        "tags": [
+          "matches"
+        ]
+      }
+    },
+    "/api/v1/matches/{match_id}": {
+      "get": {
+        "description": "Match metadata, squads and full scorecards for every innings (super overs flagged).\nScorecards come from the same engine as player statistics.",
+        "operationId": "get_match_api_v1_matches__match_id__get",
+        "parameters": [
+          {
+            "description": "Cricsheet match ID",
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "description": "Cricsheet match ID",
+              "examples": [
+                "1384429"
+              ],
+              "pattern": "^[0-9]{1,12}$",
+              "title": "Match Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Player or match not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid or unknown parameter"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Database unavailable"
+          }
+        },
+        "summary": "Match details and scorecards",
+        "tags": [
+          "matches"
+        ]
+      }
+    },
+    "/api/v1/matchups": {
+      "get": {
+        "description": "Every delivery from `bowler` to `batter` in one format (regular innings). Dismissals\ncount only when credited to the bowler (a run out off their delivery does not).",
+        "operationId": "matchup_api_v1_matchups_get",
+        "parameters": [
+          {
+            "description": "Cricsheet person ID",
+            "in": "query",
+            "name": "batter",
+            "required": true,
+            "schema": {
+              "description": "Cricsheet person ID",
+              "pattern": "^[0-9a-f]{8}$",
+              "title": "Batter",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cricsheet person ID",
+            "in": "query",
+            "name": "bowler",
+            "required": true,
+            "schema": {
+              "description": "Cricsheet person ID",
+              "pattern": "^[0-9a-f]{8}$",
+              "title": "Bowler",
+              "type": "string"
+            }
+          },
+          {
+            "description": "test, odi or t20i",
+            "in": "query",
+            "name": "format",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/FormatName",
+              "description": "test, odi or t20i"
+            }
+          },
+          {
+            "description": "Earliest match start date (YYYY-MM-DD), inclusive",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Earliest match start date (YYYY-MM-DD), inclusive",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Latest match start date (YYYY-MM-DD), inclusive",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Latest match start date (YYYY-MM-DD), inclusive",
+              "title": "To"
+            }
+          },
+          {
+            "description": "Venue ID (see /venues)",
+            "in": "query",
+            "name": "venue",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Venue ID (see /venues)",
+              "title": "Venue"
+            }
+          },
+          {
+            "description": "Innings of the match (1-4)",
+            "in": "query",
+            "name": "innings",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 4,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Innings of the match (1-4)",
+              "title": "Innings"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchupResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Player or match not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid or unknown parameter"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Database unavailable"
+          }
+        },
+        "summary": "Batter v bowler",
+        "tags": [
+          "comparison"
+        ]
+      }
+    },
+    "/api/v1/players": {
+      "get": {
+        "description": "Case-insensitive search. Exact matches rank first, then prefixes, then substrings; ties\nby number of imported matches. Names are not unique: always use the returned `id`.",
+        "operationId": "search_players_api_v1_players_get",
+        "parameters": [
+          {
+            "description": "Name, alias (e.g. 'Virat Kohli'), Cricsheet ID or external ID (e.g. Cricinfo '253802')",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "Name, alias (e.g. 'Virat Kohli'), Cricsheet ID or external ID (e.g. Cricinfo '253802')",
+              "maxLength": 100,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only people with imported matches",
+            "in": "query",
+            "name": "played_only",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "Only people with imported matches",
+              "title": "Played Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page (max 100)",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Items per page (max 100)",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerSearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Player or match not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid or unknown parameter"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Database unavailable"
+          }
+        },
+        "summary": "Search players",
+        "tags": [
+          "players"
+        ]
+      }
+    },
+    "/api/v1/players/{player_id}": {
+      "get": {
+        "operationId": "get_player_api_v1_players__player_id__get",
+        "parameters": [
+          {
+            "description": "Cricsheet person ID (8 lower-case hex digits)",
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "description": "Cricsheet person ID (8 lower-case hex digits)",
+              "examples": [
+                "ba607b88"
+              ],
+              "pattern": "^[0-9a-f]{8}$",
+              "title": "Player Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Player or match not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid or unknown parameter"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Database unavailable"
+          }
+        },
+        "summary": "Player profile",
+        "tags": [
+          "players"
+        ]
+      }
+    },
+    "/api/v1/players/{player_id}/form": {
+      "get": {
+        "description": "The player's last `limit` matches in one format, returned **oldest first**.",
+        "operationId": "recent_form_api_v1_players__player_id__form_get",
+        "parameters": [
+          {
+            "description": "Cricsheet person ID (8 lower-case hex digits)",
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "description": "Cricsheet person ID (8 lower-case hex digits)",
+              "examples": [
+                "ba607b88"
+              ],
+              "pattern": "^[0-9a-f]{8}$",
+              "title": "Player Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "test, odi or t20i",
+            "in": "query",
+            "name": "format",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/FormatName",
+              "description": "test, odi or t20i"
+            }
+          },
+          {
+            "description": "Number of most recent matches",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Number of most recent matches",
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Earliest match start date (YYYY-MM-DD), inclusive",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Earliest match start date (YYYY-MM-DD), inclusive",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Latest match start date (YYYY-MM-DD), inclusive",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Latest match start date (YYYY-MM-DD), inclusive",
+              "title": "To"
+            }
+          },
+          {
+            "description": "Opponent team ID",
+            "in": "query",
+            "name": "opponent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opponent team ID",
+              "title": "Opponent"
+            }
+          },
+          {
+            "description": "Venue ID (see /venues)",
+            "in": "query",
+            "name": "venue",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Venue ID (see /venues)",
+              "title": "Venue"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecentFormResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Player or match not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid or unknown parameter"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Database unavailable"
+          }
+        },
+        "summary": "Recent form",
+        "tags": [
+          "players"
+        ]
+      }
+    },
+    "/api/v1/players/{player_id}/matches": {
+      "get": {
+        "description": "Every match the player was listed in (paged), with their innings in it. Without\n`format` all formats are listed (each item states its format; nothing is aggregated).",
+        "operationId": "match_history_api_v1_players__player_id__matches_get",
+        "parameters": [
+          {
+            "description": "Cricsheet person ID (8 lower-case hex digits)",
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "description": "Cricsheet person ID (8 lower-case hex digits)",
+              "examples": [
+                "ba607b88"
+              ],
+              "pattern": "^[0-9a-f]{8}$",
+              "title": "Player Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Order",
+              "default": "newest_first"
+            }
+          },
+          {
+            "description": "test, odi or t20i",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FormatName"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "test, odi or t20i",
+              "title": "Format"
+            }
+          },
+          {
+            "description": "Earliest match start date (YYYY-MM-DD), inclusive",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Earliest match start date (YYYY-MM-DD), inclusive",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Latest match start date (YYYY-MM-DD), inclusive",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Latest match start date (YYYY-MM-DD), inclusive",
+              "title": "To"
+            }
+          },
+          {
+            "description": "Opponent team ID",
+            "in": "query",
+            "name": "opponent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opponent team ID",
+              "title": "Opponent"
+            }
+          },
+          {
+            "description": "Venue ID (see /venues)",
+            "in": "query",
+            "name": "venue",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Venue ID (see /venues)",
+              "title": "Venue"
+            }
+          },
+          {
+            "description": "Innings of the match (1-4)",
+            "in": "query",
+            "name": "innings",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 4,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Innings of the match (1-4)",
+              "title": "Innings"
+            }
+          },
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page (max 100)",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Items per page (max 100)",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Player or match not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid or unknown parameter"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Database unavailable"
+          }
+        },
+        "summary": "Player match history",
+        "tags": [
+          "players"
+        ]
+      }
+    },
+    "/api/v1/players/{player_id}/splits/{by}": {
+      "get": {
+        "description": "Batting and bowling grouped by `opponent`, `venue`, `innings`, `year` or `phase` for\none format. Phases: ODI 1-10/11-40/41-50, T20I 1-6/7-15/16-20 (over numbers); not\navailable for Tests (`available: false`).",
+        "operationId": "player_splits_api_v1_players__player_id__splits__by__get",
+        "parameters": [
+          {
+            "description": "Cricsheet person ID (8 lower-case hex digits)",
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "description": "Cricsheet person ID (8 lower-case hex digits)",
+              "examples": [
+                "ba607b88"
+              ],
+              "pattern": "^[0-9a-f]{8}$",
+              "title": "Player Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "by",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SplitBy"
+            }
+          },
+          {
+            "description": "test, odi or t20i",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FormatName"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "test, odi or t20i",
+              "title": "Format"
+            }
+          },
+          {
+            "description": "Earliest match start date (YYYY-MM-DD), inclusive",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Earliest match start date (YYYY-MM-DD), inclusive",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Latest match start date (YYYY-MM-DD), inclusive",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Latest match start date (YYYY-MM-DD), inclusive",
+              "title": "To"
+            }
+          },
+          {
+            "description": "Opponent team ID",
+            "in": "query",
+            "name": "opponent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opponent team ID",
+              "title": "Opponent"
+            }
+          },
+          {
+            "description": "Venue ID (see /venues)",
+            "in": "query",
+            "name": "venue",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Venue ID (see /venues)",
+              "title": "Venue"
+            }
+          },
+          {
+            "description": "Innings of the match (1-4)",
+            "in": "query",
+            "name": "innings",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 4,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Innings of the match (1-4)",
+              "title": "Innings"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SplitsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Player or match not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid or unknown parameter"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Database unavailable"
+          }
+        },
+        "summary": "Player splits",
+        "tags": [
+          "players"
+        ]
+      }
+    },
+    "/api/v1/players/{player_id}/stats": {
+      "get": {
+        "description": "Batting, bowling and fielding. With `format`, one result; without it, one result **per\nformat** (formats are never mixed); `combined=true` returns one explicit all-format total.\n`opponent` gives the head-to-head record against that team (team results are separate).",
+        "operationId": "player_stats_api_v1_players__player_id__stats_get",
+        "parameters": [
+          {
+            "description": "Cricsheet person ID (8 lower-case hex digits)",
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "description": "Cricsheet person ID (8 lower-case hex digits)",
+              "examples": [
+                "ba607b88"
+              ],
+              "pattern": "^[0-9a-f]{8}$",
+              "title": "Player Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Explicitly aggregate all three formats (cannot be used with 'format')",
+            "in": "query",
+            "name": "combined",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Explicitly aggregate all three formats (cannot be used with 'format')",
+              "title": "Combined",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "test, odi or t20i",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FormatName"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "test, odi or t20i",
+              "title": "Format"
+            }
+          },
+          {
+            "description": "Earliest match start date (YYYY-MM-DD), inclusive",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Earliest match start date (YYYY-MM-DD), inclusive",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Latest match start date (YYYY-MM-DD), inclusive",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Latest match start date (YYYY-MM-DD), inclusive",
+              "title": "To"
+            }
+          },
+          {
+            "description": "Opponent team ID",
+            "in": "query",
+            "name": "opponent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opponent team ID",
+              "title": "Opponent"
+            }
+          },
+          {
+            "description": "Venue ID (see /venues)",
+            "in": "query",
+            "name": "venue",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Venue ID (see /venues)",
+              "title": "Venue"
+            }
+          },
+          {
+            "description": "Innings of the match (1-4)",
+            "in": "query",
+            "name": "innings",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 4,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Innings of the match (1-4)",
+              "title": "Innings"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerStatsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Player or match not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid or unknown parameter"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Database unavailable"
+          }
+        },
+        "summary": "Player statistics",
+        "tags": [
+          "players"
+        ]
+      }
+    },
+    "/api/v1/teams": {
+      "get": {
+        "operationId": "list_teams_api_v1_teams_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page (max 100)",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Items per page (max 100)",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Player or match not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid or unknown parameter"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Database unavailable"
+          }
+        },
+        "summary": "Teams (IDs for filters)",
+        "tags": [
+          "matches"
+        ]
+      }
+    },
+    "/api/v1/venues": {
+      "get": {
+        "operationId": "list_venues_api_v1_venues_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "description": "1-based page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "1-based page number",
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page (max 100)",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Items per page (max 100)",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenueListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Player or match not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid or unknown parameter"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Database unavailable"
+          }
+        },
+        "summary": "Venues (IDs for filters)",
+        "tags": [
+          "matches"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "description": "Returns 200 whenever the API process is running. Does not touch the database.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Liveness check",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "description": "Returns 200 when the database answers a query, otherwise 503.",
+        "operationId": "readiness_health_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "summary": "Readiness check",
+        "tags": [
+          "health"
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "description": "Liveness and readiness probes.",
+      "name": "health"
+    },
+    {
+      "description": "API information.",
+      "name": "meta"
+    },
+    {
+      "description": "Player search, profiles, statistics, history, form, splits. Statistics cover imported Cricsheet matches only (not complete careers).",
+      "name": "players"
+    },
+    {
+      "description": "Two-player comparison under one shared set of filters, and batter-v-bowler matchups.",
+      "name": "comparison"
+    },
+    {
+      "description": "Match search, details and scorecards; team and venue IDs for filters; dataset coverage.",
+      "name": "matches"
+    }
+  ]
+}

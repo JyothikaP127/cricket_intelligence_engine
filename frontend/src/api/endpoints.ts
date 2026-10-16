@@ -1,0 +1,148 @@
+/**
+ * Typed functions for every API endpoint the frontend uses. Types come from the generated
+ * `schema.ts` (from the backend's OpenAPI snapshot), so they match the real contract.
+ */
+import { apiGet } from "./client";
+import type { components } from "./schema";
+
+type S = components["schemas"];
+
+export type ApiFormat = "test" | "odi" | "t20i";
+export type Phase = "powerplay" | "middle" | "death";
+export type SplitBy = "opponent" | "venue" | "innings" | "year" | "phase";
+export type Order = "newest_first" | "oldest_first";
+
+export type Pagination = S["Pagination"];
+export type Coverage = S["Coverage"];
+export type DataSource = S["DataSource"];
+export type AppliedFilters = S["AppliedFilters"];
+export type BattingStats = S["BattingStats"];
+export type BowlingStats = S["BowlingStats"];
+export type FieldingStats = S["FieldingStats"];
+export type TeamRecordStats = S["TeamRecordStats"];
+export type FormatStats = S["FormatStats"];
+export type Sample = S["Sample"];
+export type PlayerRef = S["PlayerRef"];
+export type TeamRef = S["TeamRef"];
+export type VenueRef = S["VenueRef"];
+export type PlayerSearchResponse = S["PlayerSearchResponse"];
+export type PlayerSearchResult = S["PlayerSearchResult"];
+export type PlayerProfileResponse = S["PlayerProfileResponse"];
+export type PlayerStatsResponse = S["PlayerStatsResponse"];
+export type MatchHistoryResponse = S["MatchHistoryResponse"];
+export type MatchPerformance = S["MatchPerformanceOut"];
+export type RecentFormResponse = S["RecentFormResponse"];
+export type SplitsResponse = S["SplitsResponse"];
+export type SplitRow = S["SplitRowOut"];
+export type ComparisonResponse = S["ComparisonResponse"];
+export type ComparisonSide = S["ComparisonSideOut"];
+export type MatchupResponse = S["MatchupResponse"];
+export type MatchListResponse = S["MatchListResponse"];
+export type MatchListItem = S["MatchListItem"];
+export type MatchDetailResponse = S["MatchDetailResponse"];
+export type InningsScorecard = S["InningsScorecardOut"];
+export type BattingRow = S["BattingRowOut"];
+export type BowlingRow = S["BowlingRowOut"];
+export type TeamListResponse = S["TeamListResponse"];
+export type VenueListResponse = S["VenueListResponse"];
+export type CoverageResponse = S["CoverageResponse"];
+
+/** Shared statistics filters (identical names to the API query parameters). */
+export interface StatsFilters {
+  format?: ApiFormat;
+  from?: string;
+  to?: string;
+  opponent?: number;
+  venue?: number;
+  innings?: number;
+}
+
+export interface PageParams {
+  page?: number;
+  page_size?: number;
+}
+
+type Signal = AbortSignal | undefined;
+
+export const api = {
+  coverage: (signal?: Signal) => apiGet<CoverageResponse>("/coverage", {}, signal),
+
+  searchPlayers: (q: string, page: PageParams = {}, signal?: Signal) =>
+    apiGet<PlayerSearchResponse>("/players", { q, ...page }, signal),
+
+  player: (id: string, signal?: Signal) =>
+    apiGet<PlayerProfileResponse>(`/players/${encodeURIComponent(id)}`, {}, signal),
+
+  playerStats: (id: string, filters: StatsFilters & { combined?: boolean }, signal?: Signal) =>
+    apiGet<PlayerStatsResponse>(
+      `/players/${encodeURIComponent(id)}/stats`,
+      { ...filters, combined: filters.combined ? true : undefined },
+      signal,
+    ),
+
+  playerMatches: (
+    id: string,
+    filters: StatsFilters & PageParams & { order?: Order },
+    signal?: Signal,
+  ) =>
+    apiGet<MatchHistoryResponse>(
+      `/players/${encodeURIComponent(id)}/matches`,
+      { ...filters },
+      signal,
+    ),
+
+  playerForm: (
+    id: string,
+    params: { format: ApiFormat; limit?: number; from?: string; to?: string },
+    signal?: Signal,
+  ) => apiGet<RecentFormResponse>(`/players/${encodeURIComponent(id)}/form`, { ...params }, signal),
+
+  playerSplits: (id: string, by: SplitBy, filters: StatsFilters, signal?: Signal) =>
+    apiGet<SplitsResponse>(
+      `/players/${encodeURIComponent(id)}/splits/${by}`,
+      { ...filters },
+      signal,
+    ),
+
+  /** One shared filter set for both players (the API rejects per-player parameters). */
+  compare: (
+    playerA: string,
+    playerB: string,
+    shared: StatsFilters & { format: ApiFormat; phase?: Phase },
+    signal?: Signal,
+  ) =>
+    apiGet<ComparisonResponse>(
+      "/compare",
+      { player_a: playerA, player_b: playerB, ...shared },
+      signal,
+    ),
+
+  matchup: (
+    batter: string,
+    bowler: string,
+    params: { format: ApiFormat; from?: string; to?: string },
+    signal?: Signal,
+  ) => apiGet<MatchupResponse>("/matchups", { batter, bowler, ...params }, signal),
+
+  matches: (
+    filters: {
+      format?: ApiFormat;
+      from?: string;
+      to?: string;
+      team?: number;
+      venue?: number;
+      season?: string;
+      order?: Order;
+    } & PageParams,
+    signal?: Signal,
+  ) => apiGet<MatchListResponse>("/matches", { ...filters }, signal),
+
+  match: (id: string, signal?: Signal) =>
+    apiGet<MatchDetailResponse>(`/matches/${encodeURIComponent(id)}`, {}, signal),
+
+  teams: (q: string, page: PageParams = {}, signal?: Signal) =>
+    apiGet<TeamListResponse>("/teams", { q, ...page }, signal),
+
+  venues: (q: string, page: PageParams = {}, signal?: Signal) =>
+    apiGet<VenueListResponse>("/venues", { q, ...page }, signal),
+};
