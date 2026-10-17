@@ -14,8 +14,11 @@ Account tables (users, sessions, favourites, ...) are never read. Exit code 1 on
 import hashlib
 import os
 import sys
+from pathlib import Path
 
 from sqlalchemy import create_engine, func, pool, select, table, text
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.config import normalise_database_url
 
