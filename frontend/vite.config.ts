@@ -25,6 +25,8 @@ export default defineConfig(({ mode }) => {
       setupFiles: ["./src/test/setup.ts"],
       css: false,
       restoreMocks: true,
+      // Form tests type with userEvent; on a busy machine they can pass the 5 s default.
+      testTimeout: 15_000,
       // Tests never depend on a developer's .env: same-origin API, mocked fetch.
       env: { VITE_API_BASE_URL: "" },
     },

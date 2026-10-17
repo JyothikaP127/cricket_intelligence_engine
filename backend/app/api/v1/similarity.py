@@ -17,6 +17,7 @@ from app.schemas.similarity import (
     SimilarPlayersResponse,
 )
 from app.schemas.stats import PlayerRef
+from app.services.photos import photo_for
 from app.services.similarity import MINIMUMS, Profile, SimilarityNotBuilt, SimilarityService
 from app.services.similarity.model import PROFILE_FEATURES, Counts, MetricComparison
 
@@ -132,6 +133,7 @@ def similar_players(
         SimilarPlayer(
             rank=rank,
             player=PlayerRef(id=n.counts.person_id, name=n.counts.name),
+            photo=photo_for(n.counts.person_id),
             similarity_score=round(n.score.score, 1),
             rms_difference=round(n.score.rms_difference, 3),
             cosine_similarity=None if n.score.cosine is None else round(n.score.cosine, 3),

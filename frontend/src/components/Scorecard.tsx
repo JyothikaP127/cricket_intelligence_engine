@@ -56,7 +56,7 @@ export default function Scorecard({ card }: { card: InningsScorecard }) {
       <div className="overflow-x-auto">
         <table className="w-full min-w-[36rem] text-sm">
           <caption className="sr-only">Batting, {title}</caption>
-          <thead className="border-b border-slate-200 bg-slate-50">
+          <thead className="border-b border-pitch-100 bg-pitch-50 text-pitch-950">
             <tr>
               <th scope="col" className={th}>
                 Batter
@@ -153,7 +153,7 @@ export default function Scorecard({ card }: { card: InningsScorecard }) {
       <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-[32rem] text-sm">
           <caption className="sr-only">Bowling, {title}</caption>
-          <thead className="border-b border-slate-200 bg-slate-50">
+          <thead className="border-b border-pitch-100 bg-pitch-50 text-pitch-950">
             <tr>
               <th scope="col" className={th}>
                 Bowler

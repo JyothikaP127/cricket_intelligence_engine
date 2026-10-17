@@ -36,6 +36,7 @@ from app.schemas.stats import (
     Sample,
     TeamRecordStats,
 )
+from app.services.photos import photo_for
 from app.services.stats import StatsFilter, StatsService
 
 router = APIRouter(tags=["comparison"])
@@ -111,6 +112,7 @@ def run_comparison(
     sides = [
         ComparisonSideOut(
             player=ref,
+            photo=photo_for(ref.id),
             sample=Sample(
                 matches=s.matches,
                 batting_innings=s.batting_innings,

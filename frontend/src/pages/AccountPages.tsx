@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import type { SavedComparison } from "../api/endpoints";
 import { me } from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
+import PlayerAvatar from "../components/PlayerAvatar";
 import {
   Card,
   EmptyState,
@@ -126,25 +127,28 @@ export function FavoritesPage() {
             and choose “Add to favourites”.
           </EmptyState>
         ) : (
-          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-sm">
+          <ul className="grid gap-3 sm:grid-cols-2">
             {favorites.data.items.map((f) => (
               <li
                 key={f.player.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/80"
               >
-                <span>
-                  <Link
-                    className="font-semibold text-pitch-800 hover:underline"
-                    to={`/players/${f.player.id}`}
-                  >
-                    {f.player.name}
-                  </Link>
-                  <span className="ml-2 text-sm text-slate-600">
-                    {f.formats.length
-                      ? f.formats.map(formatLabel).join(" · ")
-                      : "No imported matches"}{" "}
-                    · {f.matches} {f.matches === 1 ? "match" : "matches"} · last{" "}
-                    {date(f.last_match_date)}
+                <span className="flex min-w-0 items-center gap-3">
+                  <PlayerAvatar id={f.player.id} name={f.player.name} photo={f.photo} size="md" />
+                  <span className="min-w-0">
+                    <Link
+                      className="font-semibold text-pitch-800 hover:underline"
+                      to={`/players/${f.player.id}`}
+                    >
+                      {f.player.name}
+                    </Link>
+                    <span className="block text-sm text-slate-600">
+                      {f.formats.length
+                        ? f.formats.map(formatLabel).join(" · ")
+                        : "No imported matches"}{" "}
+                      · {f.matches} {f.matches === 1 ? "match" : "matches"} · last{" "}
+                      {date(f.last_match_date)}
+                    </span>
                   </span>
                 </span>
                 <button

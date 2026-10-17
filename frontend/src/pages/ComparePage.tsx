@@ -26,6 +26,7 @@ import {
   labelClass,
 } from "../components/ui";
 import { dateRangeError, isFormat, isPhase, keyOf, positiveInt, validDate } from "../lib/filters";
+import PlayerAvatar, { PhotoCredit } from "../components/PlayerAvatar";
 import { dateRange, figures, formatLabel, highestScore, int, num, text } from "../lib/format";
 import { useApi } from "../lib/useApi";
 
@@ -124,8 +125,10 @@ function MetricTable({
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
-        <caption className="mb-2 text-left text-base font-semibold text-slate-900">{title}</caption>
-        <thead className="border-b border-slate-200 bg-slate-50">
+        <caption className="mb-3 text-left font-display text-lg font-bold text-pitch-950">
+          {title}
+        </caption>
+        <thead className="border-b border-pitch-100 bg-pitch-50 text-pitch-950">
           <tr>
             <th scope="col" className="px-2 py-1.5 text-left font-semibold">
               Metric
@@ -139,7 +142,7 @@ function MetricTable({
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.label} className="border-b border-slate-100">
+            <tr key={r.label} className="border-b border-slate-100 hover:bg-cream-100/70">
               <th scope="row" className="px-2 py-1.5 text-left font-medium">
                 {r.label}
                 {r.note && (
@@ -182,7 +185,7 @@ function EffectiveFilters({ filters }: { filters: ComparisonResponse["filters"] 
       </h2>
       <dl className="mt-2 flex flex-wrap gap-2 text-sm">
         {items.map(([k, v]) => (
-          <div key={k} className="rounded-full bg-slate-100 px-3 py-1">
+          <div key={k} className="rounded-full bg-pitch-50 px-3 py-1 ring-1 ring-pitch-100">
             <dt className="inline text-slate-600">{k}: </dt>
             <dd className="inline font-medium capitalize text-slate-900">{v}</dd>
           </div>
@@ -436,11 +439,48 @@ export default function ComparePage() {
   );
 }
 
+const SIDE_STYLES = [
+  "from-pitch-50 to-white ring-pitch-200",
+  "from-sky-50 to-white ring-sky-200",
+] as const;
+
+/** The two players face to face (photos or initials); decorative apart from names and credits. */
+function HeadToHead({ data }: { data: ComparisonResponse }) {
+  return (
+    <section
+      aria-label="Players compared"
+      className="relative grid items-stretch gap-3 sm:grid-cols-[1fr_auto_1fr]"
+    >
+      {data.players.map((s, i) => (
+        <div
+          key={s.player.id}
+          className={`flex items-center gap-4 rounded-2xl bg-gradient-to-br p-4 shadow-sm ring-1 sm:p-5 ${SIDE_STYLES[i % 2]} ${i === 1 ? "order-3 sm:flex-row-reverse sm:text-right" : "order-1"}`}
+        >
+          <PlayerAvatar id={s.player.id} name={s.player.name} photo={s.photo} size="lg" />
+          <div className="min-w-0">
+            <h2 className="truncate text-xl font-extrabold text-pitch-950">{s.player.name}</h2>
+            <p className="text-sm text-slate-600">
+              {formatLabel(data.filters.format)} · {s.sample.matches} matches
+            </p>
+            {s.photo && <PhotoCredit photo={s.photo} className="mt-1" />}
+          </div>
+        </div>
+      ))}
+      <div aria-hidden="true" className="order-2 -my-2 flex items-center justify-center sm:my-0">
+        <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-ball-500 to-ball-700 font-display text-lg font-extrabold text-white shadow-lg ring-4 ring-white">
+          v
+        </span>
+      </div>
+    </section>
+  );
+}
+
 export function ComparisonResult({ data }: { data: ComparisonResponse }) {
   const rows = metricRows(data.players);
   const [a, b] = data.players as [ComparisonSide, ComparisonSide];
   return (
     <div className="space-y-4">
+      <HeadToHead data={data} />
       <Card>
         <EffectiveFilters filters={data.filters} />
       </Card>
@@ -457,7 +497,7 @@ export function ComparisonResult({ data }: { data: ComparisonResponse }) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">Qualifying matches and innings for each player</caption>
-            <thead className="border-b border-slate-200 bg-slate-50">
+            <thead className="border-b border-pitch-100 bg-pitch-50 text-pitch-950">
               <tr>
                 <th scope="col" className="px-2 py-1.5 text-left font-semibold">
                   Player

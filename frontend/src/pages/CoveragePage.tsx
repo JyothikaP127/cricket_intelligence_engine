@@ -99,6 +99,39 @@ export default function CoveragePage() {
           </a>
         </p>
       </Card>
+
+      <Card title="Player photos">
+        <div className="space-y-2 text-sm text-slate-700">
+          <p>
+            Photos come from{" "}
+            <a
+              className="font-medium text-pitch-800 underline"
+              href="https://commons.wikimedia.org"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Wikimedia Commons
+            </a>{" "}
+            and are used under their free licences (Creative Commons, public domain or the
+            Government Open Data Licence – India). Each photo&apos;s author and licence are credited
+            on the player&apos;s profile and on comparison cards.
+          </p>
+          <p>
+            A photo is shown only when the player&apos;s ESPNcricinfo ID from the Cricsheet register
+            matches exactly one person on{" "}
+            <a
+              className="font-medium text-pitch-800 underline"
+              href="https://www.wikidata.org"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Wikidata
+            </a>{" "}
+            whose listed image is freely licensed. Photos are never matched by name alone; players
+            without a verified photo are shown with their initials.
+          </p>
+        </div>
+      </Card>
     </div>
   );
 }

@@ -292,6 +292,20 @@ Features are stored in a rebuildable cache table (migration `0005`); rebuild aft
 with `python -m app.services.similarity build` (about 3 minutes for all formats on the full data,
 peak ~225 MB). The API reports `features_stale: true` when matches were imported since.
 
+## Player photos and design
+
+Search results, profiles, comparison cards, Similar Players and favourites show player photos.
+They are freely licensed Wikimedia Commons images, matched to players **only** by their
+ESPNcricinfo ID through Wikidata, and each one's author and licence are credited. A player
+without a verified photo, or whose photo fails to load, gets a coloured initials avatar. 730 of
+5,501 players currently have a photo. The source, matching rules and refresh command are in
+[docs/data-sources.md §9](docs/data-sources.md#9-player-photos).
+
+The interface uses a cream background with pitch-green, ball-red, sun-gold and sky-blue accents,
+colour-coded formats (always labelled), rounded cards and Bricolage Grotesque / Plus Jakarta
+Sans fonts. Layouts are checked at 390 px, 820 px and desktop widths, with visible keyboard
+focus and AA contrast.
+
 ## Accounts, favourites and saved comparisons (Phase 7)
 
 Optional accounts let users keep favourite players and saved comparisons; all statistics stay

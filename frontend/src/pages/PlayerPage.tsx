@@ -9,6 +9,7 @@ import type {
 } from "../api/endpoints";
 import { api } from "../api/endpoints";
 import { FavoriteButton } from "../components/AccountActions";
+import PlayerAvatar, { PhotoCredit } from "../components/PlayerAvatar";
 import { BattingFormChart, BowlingFormChart, SplitChart } from "../components/Charts";
 import { DateRangeFields, FormatSelect, coverageBounds } from "../components/Filters";
 import SimilarPlayers from "../components/SimilarPlayers";
@@ -24,6 +25,7 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  FormatChip,
   Loading,
   Notice,
   PageHeader,
@@ -74,7 +76,7 @@ function PerformanceTable({ items, caption }: { items: MatchPerformance[]; capti
     <div className="overflow-x-auto">
       <table className="w-full min-w-[40rem] text-sm">
         <caption className="sr-only">{caption}</caption>
-        <thead className="border-b border-slate-200 bg-slate-50 text-left">
+        <thead className="border-b border-pitch-100 bg-pitch-50 text-left text-pitch-950">
           <tr>
             <th scope="col" className="px-2 py-1.5 font-semibold">
               Date
@@ -101,7 +103,7 @@ function PerformanceTable({ items, caption }: { items: MatchPerformance[]; capti
         </thead>
         <tbody>
           {items.map((p) => (
-            <tr key={p.match_id} className="border-b border-slate-100">
+            <tr key={p.match_id} className="border-b border-slate-100 hover:bg-cream-100/70">
               <td className="px-2 py-1.5">
                 <Link
                   className="text-pitch-800 underline-offset-2 hover:underline"
@@ -110,7 +112,9 @@ function PerformanceTable({ items, caption }: { items: MatchPerformance[]; capti
                   {date(p.start_date)}
                 </Link>
               </td>
-              <td className="px-2 py-1.5">{formatLabel(p.format)}</td>
+              <td className="px-2 py-1.5">
+                <FormatChip format={p.format} />
+              </td>
               <td className="px-2 py-1.5">v {p.opponent.name}</td>
               <td className="px-2 py-1.5">{text(p.venue?.name)}</td>
               <td className={`px-2 py-1.5 ${p.did_not_bat ? "text-slate-500" : ""}`}>
@@ -175,7 +179,7 @@ function ProfileHeader({ profile }: { profile: PlayerProfileResponse }) {
             <ul className="mt-1 space-y-1 text-sm">
               {profile.formats.map((f) => (
                 <li key={f.format}>
-                  <span className="font-medium">{formatLabel(f.format)}</span>: {f.matches} matches,{" "}
+                  <FormatChip format={f.format} className="mr-1" /> {f.matches} matches,{" "}
                   {dateRange(f.first_match_date, f.last_match_date)}
                   <span className="text-slate-600"> · {f.teams.join(", ")}</span>
                 </li>
@@ -229,10 +233,25 @@ export default function PlayerPage() {
     <div className="space-y-6">
       <PageHeader
         title={p.unique_name}
+        media={
+          <PlayerAvatar
+            id={p.id}
+            name={p.unique_name}
+            photo={p.photo}
+            size="xl"
+            alt={`Photo of ${p.unique_name}`}
+          />
+        }
         subtitle={
-          p.formats.length
-            ? `Men's international cricket · ${p.formats.map((f) => formatLabel(f.format)).join(", ")}`
-            : undefined
+          <>
+            {p.formats.length > 0 && (
+              <p>
+                Men&apos;s international cricket ·{" "}
+                {p.formats.map((f) => formatLabel(f.format)).join(", ")}
+              </p>
+            )}
+            {p.photo && <PhotoCredit photo={p.photo} className="mt-1" />}
+          </>
         }
         crumbs={[{ label: "Players", to: "/players" }, { label: p.unique_name }]}
         actions={<FavoriteButton playerId={p.id} playerName={p.unique_name} />}
@@ -241,7 +260,7 @@ export default function PlayerPage() {
 
       <section
         aria-label="Filters"
-        className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-3"
+        className="grid gap-3 rounded-2xl bg-white/90 p-4 shadow-sm ring-1 ring-slate-200/80 sm:grid-cols-3 sm:p-5"
       >
         <FormatSelect
           value={combined ? "combined" : format}
@@ -272,7 +291,7 @@ export default function PlayerPage() {
         <div
           role="tablist"
           aria-label="Player statistics"
-          className="flex flex-wrap gap-1 border-b border-slate-200"
+          className="flex flex-wrap gap-1.5 rounded-2xl bg-white/80 p-1.5 shadow-sm ring-1 ring-slate-200/80"
         >
           {TABS.map((t) => (
             <button
@@ -283,10 +302,10 @@ export default function PlayerPage() {
               aria-selected={tab === t.id}
               aria-controls={`panel-${t.id}`}
               tabIndex={tab === t.id ? 0 : -1}
-              className={`-mb-px rounded-t-md border px-4 py-2 text-sm font-medium ${
+              className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
                 tab === t.id
-                  ? "border-slate-200 border-b-white bg-white text-pitch-800"
-                  : "border-transparent text-slate-600 hover:text-slate-900"
+                  ? "bg-gradient-to-r from-pitch-700 to-pitch-800 text-white shadow-md"
+                  : "text-slate-700 hover:bg-pitch-50 hover:text-pitch-900"
               }`}
               onClick={() => update({ tab: t.id === "summary" ? undefined : t.id })}
               onKeyDown={(e) => {
@@ -555,7 +574,7 @@ function SplitsTab({
           <div className="overflow-x-auto">
             <table className="w-full min-w-[44rem] text-sm">
               <caption className="sr-only">Splits by {by}</caption>
-              <thead className="border-b border-slate-200 bg-slate-50">
+              <thead className="border-b border-pitch-100 bg-pitch-50 text-pitch-950">
                 <tr>
                   <th scope="col" className="px-2 py-1.5 text-left font-semibold">
                     {SPLITS.find((s) => s.id === by)?.label}

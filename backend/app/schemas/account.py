@@ -10,7 +10,13 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.auth.passwords import MAX_PASSWORD_LENGTH, normalise_email
-from app.schemas.stats import AppliedFilters, ComparisonResponse, Pagination, PlayerRef
+from app.schemas.stats import (
+    AppliedFilters,
+    ComparisonResponse,
+    Pagination,
+    PlayerPhoto,
+    PlayerRef,
+)
 
 
 class StrictBody(BaseModel):
@@ -65,6 +71,7 @@ class SessionResponse(BaseModel):
 
 class FavoriteOut(BaseModel):
     player: PlayerRef
+    photo: PlayerPhoto | None = Field(default=None, description="Verified photo, if any")
     formats: list[str]
     matches: int
     last_match_date: date | None

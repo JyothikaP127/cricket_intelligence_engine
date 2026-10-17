@@ -14,9 +14,35 @@ const NAV = [
 export const ATTRIBUTION_TEXT = "Ball-by-ball data from Cricsheet, licensed under ODC-BY 1.0.";
 
 function navClass({ isActive }: { isActive: boolean }) {
-  return `block rounded-md px-3 py-2 text-sm font-medium ${
-    isActive ? "bg-pitch-900 text-white" : "text-pitch-50 hover:bg-pitch-800"
+  return `block rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition ${
+    isActive
+      ? "bg-pitch-800 text-white shadow-md shadow-pitch-900/20"
+      : "text-pitch-950 hover:bg-pitch-100 hover:text-pitch-900"
   }`;
+}
+
+/** A cricket ball: red leather with a cream seam (decorative). */
+export function BallLogo({ className = "h-8 w-8" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" aria-hidden="true" className={className}>
+      <defs>
+        <radialGradient id="ball-shine" cx="35%" cy="30%" r="75%">
+          <stop offset="0%" stopColor="#ff6b6b" />
+          <stop offset="55%" stopColor="#c81e2c" />
+          <stop offset="100%" stopColor="#7f1018" />
+        </radialGradient>
+      </defs>
+      <circle cx="16" cy="16" r="15" fill="url(#ball-shine)" />
+      <path
+        d="M7 5.5c4.5 5.5 4.5 15.5 0 21M25 5.5c-4.5 5.5-4.5 15.5 0 21"
+        fill="none"
+        stroke="#fff4d6"
+        strokeWidth="1.6"
+        strokeDasharray="2 1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
 }
 
 function AccountNav({ className = "flex gap-1" }: { className?: string }) {
@@ -60,30 +86,32 @@ export default function Layout() {
     <div className="flex min-h-screen flex-col">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:shadow-lg"
       >
         Skip to content
       </a>
-      <header className="bg-pitch-700 text-white shadow">
+      <header className="sticky top-0 z-40 border-b border-pitch-100/80 bg-cream-50/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-          <NavLink to="/" className="flex items-center gap-2 text-lg font-bold tracking-tight">
-            <span
-              aria-hidden="true"
-              className="inline-block h-6 w-6 rounded-full border-2 border-white bg-leather-600"
-            />
-            Cricket Intelligence
+          <NavLink
+            to="/"
+            className="flex items-center gap-2.5 rounded-full font-display text-lg font-extrabold tracking-tight text-pitch-950"
+          >
+            <BallLogo />
+            <span>
+              Cricket <span className="text-pitch-700">Intelligence</span>
+            </span>
           </NavLink>
           <button
             type="button"
-            className="rounded-md border border-pitch-100/40 px-3 py-1.5 text-sm md:hidden"
+            className="rounded-full border border-pitch-200 bg-white px-4 py-1.5 text-sm font-semibold text-pitch-900 shadow-sm lg:hidden"
             aria-expanded={open}
             aria-controls="primary-nav"
             onClick={() => setOpen((o) => !o)}
           >
             Menu
           </button>
-          <nav aria-label="Primary" className="hidden md:block">
-            <ul className="flex gap-1">
+          <nav aria-label="Primary" className="hidden lg:block">
+            <ul className="flex gap-1 rounded-full bg-white/70 p-1 ring-1 ring-pitch-100">
               {NAV.map((item) => (
                 <li key={item.to}>
                   <NavLink to={item.to} end={item.end} className={navClass}>
@@ -93,7 +121,7 @@ export default function Layout() {
               ))}
             </ul>
           </nav>
-          <nav aria-label="Account" className="hidden md:block">
+          <nav aria-label="Account" className="hidden lg:block">
             <AccountNav />
           </nav>
         </div>
@@ -101,7 +129,7 @@ export default function Layout() {
           <nav
             id="primary-nav"
             aria-label="Primary (mobile)"
-            className="border-t border-pitch-600 md:hidden"
+            className="border-t border-pitch-100 bg-cream-50 lg:hidden"
           >
             <ul className="mx-auto max-w-6xl space-y-1 px-4 py-2">
               {NAV.map((item) => (
@@ -112,21 +140,25 @@ export default function Layout() {
                 </li>
               ))}
             </ul>
-            <AccountNav className="mx-auto max-w-6xl space-y-1 border-t border-pitch-600 px-4 py-2" />
+            <AccountNav className="mx-auto max-w-6xl space-y-1 border-t border-pitch-100 px-4 py-2" />
           </nav>
         )}
       </header>
 
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-8">
+      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-10">
         <Outlet />
       </main>
 
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-4 text-sm text-slate-600 sm:flex-row sm:justify-between">
+      <footer className="mt-8 bg-pitch-950 text-pitch-50">
+        <div
+          aria-hidden="true"
+          className="h-1.5 bg-gradient-to-r from-pitch-500 via-sun-400 to-ball-500"
+        />
+        <div className="mx-auto grid max-w-6xl gap-3 px-4 py-6 text-sm sm:grid-cols-2">
           <p>
             Ball-by-ball data from{" "}
             <a
-              className="font-medium text-pitch-800 underline"
+              className="font-semibold text-sun-200 underline underline-offset-2 hover:text-white"
               href="https://cricsheet.org"
               target="_blank"
               rel="noreferrer"
@@ -135,7 +167,7 @@ export default function Layout() {
             </a>
             , licensed under the{" "}
             <a
-              className="font-medium text-pitch-800 underline"
+              className="font-semibold text-sun-200 underline underline-offset-2 hover:text-white"
               href="http://opendatacommons.org/licenses/by/1.0/"
               target="_blank"
               rel="noreferrer"
@@ -144,7 +176,11 @@ export default function Layout() {
             </a>
             .
           </p>
-          <p>Statistics cover imported matches only — not complete career records.</p>
+          <p className="sm:text-right">
+            Statistics cover imported matches only — not complete career records. Player photos from
+            Wikimedia Commons; each photo&apos;s author and licence are credited on the
+            player&apos;s profile.
+          </p>
         </div>
       </footer>
     </div>

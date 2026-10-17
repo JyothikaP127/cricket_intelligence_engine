@@ -238,3 +238,50 @@ all 7,119 archive files and has room. The match now loads normally.
 **Reconciliation** (`python -m app.services.stats.reconcile`, 2026-10-17, 186 s): all internal
 checks pass for 7,118 matches and 15,729 innings. Two source discrepancies remain (both T20Is,
 both already known, data not altered; see statistics-definitions §12).
+
+## 9. Player photos
+
+Photos are **not** Cricsheet data. They come from **Wikimedia Commons**, chosen through
+**Wikidata**, and nothing is stored in the database. The script that builds them is
+`backend/scripts/fetch_player_photos.py`. It writes `backend/app/data/player_photos.json`, which
+holds URLs and attribution only, no image files. The API attaches the matching entry as `photo`.
+
+How a photo is matched to a player, so that it can only be the right person:
+1. Take the player's ESPNcricinfo ID from the Cricsheet register (`person_identifiers`). Only
+   players with imported matches are included.
+2. Find the Wikidata person (`P31 = Q5`) whose "ESPNcricinfo player ID" (`P2697`) is exactly
+   that ID. If more than one item matches, the player is skipped.
+3. Check that the Cricsheet surname appears in the item's English or multilingual label or
+   aliases. This guards against a wrong ID on Wikidata; failures are skipped.
+4. Use the item's image (`P18`), and keep it only if its Commons licence is free: CC BY, CC
+   BY-SA, CC0, public domain, Public Domain Mark or GODL-India. GFDL-only files are skipped
+   because GFDL requires attaching the full licence text.
+5. Skip any image that Wikidata lists for more than one player: it is a team or action shot,
+   not a portrait of one person.
+
+Names are never used to pick a photo, and no photo is ever assigned by hand. Players without a
+verified photo get a coloured initials avatar, and an image that fails to load falls back to
+initials.
+
+**Attribution:**
+- Every player profile and comparison card shows the photo's author, licence (linked) and
+  Commons file page.
+- Search results and Similar Players show the same credit as a tooltip.
+- The footer and the Coverage & About page explain the source.
+
+Run on 2026-10-17 (5,501 players with an ESPNcricinfo ID):
+
+| Outcome | Players |
+|---|---|
+| Photos found | 730 |
+| No Wikidata item | 2,778 |
+| No image on Wikidata | 1,965 |
+| Skipped by the name check | 17 |
+| Ambiguous ID | 3 |
+| Licence not accepted (GFDL) | 2 |
+| Image shared by several players (2026-10-18) | 6 |
+
+To refresh, run `python scripts/fetch_player_photos.py` from `backend/` (it reads the local
+database), review the skipped-player lines, commit the JSON and redeploy the backend.
+Thumbnails are served by Wikimedia (`upload.wikimedia.org` / `thumb.wikimedia.org`). This is
+free; Wikimedia's guidelines ask for a descriptive User-Agent, which the script sends.

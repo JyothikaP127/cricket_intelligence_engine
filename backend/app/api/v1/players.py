@@ -46,6 +46,7 @@ from app.schemas.stats import (
     TeamRecordStats,
 )
 from app.services import catalog
+from app.services.photos import photo_for
 from app.services.stats import StatsService
 
 router = APIRouter(prefix="/players", tags=["players"])
@@ -110,7 +111,10 @@ def search_players(
     return PlayerSearchResponse(
         query=q.strip(),
         items=[
-            PlayerSearchResult(**{**h.__dict__, "formats": [api_format(f) for f in h.formats]})
+            PlayerSearchResult(
+                **{**h.__dict__, "formats": [api_format(f) for f in h.formats]},
+                photo=photo_for(h.id),
+            )
             for h in hits
         ],
         pagination=pagination(page.page, page.page_size, total),
@@ -125,7 +129,10 @@ def get_player(conn: DbConnection, player_id: PlayerId) -> PlayerProfileResponse
         player_ref(conn, player_id)  # raises 404
     formats = [{**f.__dict__, "format": api_format(f.format)} for f in profile.formats]
     return PlayerProfileResponse(
-        **{**profile.__dict__, "formats": formats}, coverage=coverage(conn), source=source()
+        **{**profile.__dict__, "formats": formats},
+        photo=photo_for(profile.id),
+        coverage=coverage(conn),
+        source=source(),
     )
 
 

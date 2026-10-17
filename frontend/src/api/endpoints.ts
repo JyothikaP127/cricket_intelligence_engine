@@ -23,6 +23,7 @@ export type TeamRecordStats = S["TeamRecordStats"];
 export type FormatStats = S["FormatStats"];
 export type Sample = S["Sample"];
 export type PlayerRef = S["PlayerRef"];
+export type PlayerPhoto = S["PlayerPhoto"];
 export type TeamRef = S["TeamRef"];
 export type VenueRef = S["VenueRef"];
 export type PlayerSearchResponse = S["PlayerSearchResponse"];

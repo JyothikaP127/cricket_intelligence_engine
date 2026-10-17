@@ -902,6 +902,17 @@
             ],
             "description": "null when a phase filter is applied"
           },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Verified photo, if any"
+          },
           "player": {
             "$ref": "#/components/schemas/PlayerRef"
           },
@@ -1216,6 +1227,17 @@
           "matches": {
             "title": "Matches",
             "type": "integer"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Verified photo, if any"
           },
           "player": {
             "$ref": "#/components/schemas/PlayerRef"
@@ -2521,6 +2543,69 @@
         "title": "Phase",
         "type": "string"
       },
+      "PlayerPhoto": {
+        "description": "A freely licensed photo from Wikimedia Commons, matched to the player by ESPNcricinfo ID\nthrough Wikidata. Show the attribution (author, licence, file page) wherever it is used.",
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Author as given on Commons (plain text)",
+            "title": "Author"
+          },
+          "file_page_url": {
+            "description": "Commons file page (source and full licence)",
+            "title": "File Page Url",
+            "type": "string"
+          },
+          "license": {
+            "description": "Licence short name, e.g. 'CC BY-SA 4.0'",
+            "title": "License",
+            "type": "string"
+          },
+          "license_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Url"
+          },
+          "source": {
+            "default": "Wikimedia Commons",
+            "title": "Source",
+            "type": "string"
+          },
+          "thumbnail_url": {
+            "description": "Wikimedia thumbnail (330 px wide)",
+            "title": "Thumbnail Url",
+            "type": "string"
+          },
+          "wikidata_id": {
+            "description": "Wikidata item the photo was taken from",
+            "title": "Wikidata Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "thumbnail_url",
+          "file_page_url",
+          "author",
+          "license",
+          "license_url",
+          "wikidata_id"
+        ],
+        "title": "PlayerPhoto",
+        "type": "object"
+      },
       "PlayerProfileResponse": {
         "properties": {
           "aliases": {
@@ -2560,6 +2645,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Verified photo, if any"
           },
           "source": {
             "$ref": "#/components/schemas/DataSource"
@@ -2679,6 +2775,17 @@
             "description": "Name as used in match data (not unique)",
             "title": "Name",
             "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Verified photo, if any"
           },
           "unique_name": {
             "title": "Unique Name",
@@ -3072,6 +3179,17 @@
             },
             "title": "Metrics",
             "type": "array"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Verified photo, if any"
           },
           "player": {
             "$ref": "#/components/schemas/PlayerRef"

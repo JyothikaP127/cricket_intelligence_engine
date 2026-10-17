@@ -111,6 +111,28 @@ def test_search_pagination_and_validation(client: TestClient) -> None:
     error(client.get("/api/v1/players", params={"q": "ab", "page": 0}), 422, "validation_error")
 
 
+def test_player_photos_are_attached_by_id_and_null_otherwise(
+    client: TestClient, monkeypatch
+) -> None:
+    from app.services import photos
+
+    entry = {
+        "thumbnail_url": "https://upload.wikimedia.org/kohli.jpg",
+        "file_page_url": "https://commons.wikimedia.org/wiki/File:Kohli.jpg",
+        "author": "Photographer",
+        "license": "CC BY-SA 4.0",
+        "license_url": None,
+        "wikidata_id": "Q213854",
+    }
+    monkeypatch.setattr(photos, "_photos", lambda: {KOHLI: entry})
+    expected = {**entry, "source": "Wikimedia Commons"}
+    search = ok(client.get("/api/v1/players", params={"q": "Kohli"}))
+    assert search["items"][0]["photo"] == expected
+    assert ok(client.get(f"/api/v1/players/{KOHLI}"))["photo"] == expected
+    others = ok(client.get("/api/v1/players", params={"q": "an"}))["items"]
+    assert others and all(i["photo"] is None for i in others if i["id"] != KOHLI)
+
+
 def test_player_profile(client: TestClient) -> None:
     body = ok(client.get(f"/api/v1/players/{KOHLI}"))
     assert body["unique_name"] == "V Kohli" and "Virat Kohli" in body["aliases"]

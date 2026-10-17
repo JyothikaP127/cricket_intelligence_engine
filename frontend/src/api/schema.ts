@@ -825,6 +825,8 @@ export interface components {
       bowling: components["schemas"]["BowlingStats"];
       /** @description null when a phase filter is applied */
       fielding: components["schemas"]["FieldingStats"] | null;
+      /** @description Verified photo, if any */
+      photo?: components["schemas"]["PlayerPhoto"] | null;
       player: components["schemas"]["PlayerRef"];
       sample: components["schemas"]["Sample"];
       team_record: components["schemas"]["TeamRecordStats"];
@@ -941,6 +943,8 @@ export interface components {
       last_match_date: string | null;
       /** Matches */
       matches: number;
+      /** @description Verified photo, if any */
+      photo?: components["schemas"]["PlayerPhoto"] | null;
       player: components["schemas"]["PlayerRef"];
     };
     /** FavoriteResult */
@@ -1381,6 +1385,45 @@ export interface components {
      * @enum {string}
      */
     Phase: "powerplay" | "middle" | "death";
+    /**
+     * PlayerPhoto
+     * @description A freely licensed photo from Wikimedia Commons, matched to the player by ESPNcricinfo ID
+     *     through Wikidata. Show the attribution (author, licence, file page) wherever it is used.
+     */
+    PlayerPhoto: {
+      /**
+       * Author
+       * @description Author as given on Commons (plain text)
+       */
+      author: string | null;
+      /**
+       * File Page Url
+       * @description Commons file page (source and full licence)
+       */
+      file_page_url: string;
+      /**
+       * License
+       * @description Licence short name, e.g. 'CC BY-SA 4.0'
+       */
+      license: string;
+      /** License Url */
+      license_url: string | null;
+      /**
+       * Source
+       * @default Wikimedia Commons
+       */
+      source: string;
+      /**
+       * Thumbnail Url
+       * @description Wikimedia thumbnail (330 px wide)
+       */
+      thumbnail_url: string;
+      /**
+       * Wikidata Id
+       * @description Wikidata item the photo was taken from
+       */
+      wikidata_id: string;
+    };
     /** PlayerProfileResponse */
     PlayerProfileResponse: {
       /** Aliases */
@@ -1404,6 +1447,8 @@ export interface components {
       in_register: boolean;
       /** Name */
       name: string;
+      /** @description Verified photo, if any */
+      photo?: components["schemas"]["PlayerPhoto"] | null;
       source: components["schemas"]["DataSource"];
       /** Unique Name */
       unique_name: string;
@@ -1457,6 +1502,8 @@ export interface components {
        * @description Name as used in match data (not unique)
        */
       name: string;
+      /** @description Verified photo, if any */
+      photo?: components["schemas"]["PlayerPhoto"] | null;
       /** Unique Name */
       unique_name: string;
     };
@@ -1601,6 +1648,8 @@ export interface components {
       largest_differences: string[];
       /** Metrics */
       metrics: components["schemas"]["MetricDifference"][];
+      /** @description Verified photo, if any */
+      photo?: components["schemas"]["PlayerPhoto"] | null;
       player: components["schemas"]["PlayerRef"];
       /** Rank */
       rank: number;

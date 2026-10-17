@@ -14,8 +14,11 @@ import type { ComparisonSide, MatchPerformance } from "../api/endpoints";
 import { date } from "../lib/format";
 
 const PITCH = "#15803d";
-const PITCH_LIGHT = "#86efac";
-const LEATHER = "#b45309";
+const PITCH_LIGHT = "#7ddba6";
+const BALL = "#c81e2c";
+const SKY = "#0284c7";
+const GRID = "#e7e1d3";
+const TOP_RADIUS: [number, number, number, number] = [6, 6, 0, 0];
 
 function ChartFigure({
   title,
@@ -57,7 +60,7 @@ export function BattingFormChart({ items }: { items: MatchPerformance[] }) {
     >
       <ResponsiveContainer>
         <BarChart data={data} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={GRID} />
           <XAxis dataKey="label" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
           <YAxis allowDecimals={false} width={36} />
           <Tooltip
@@ -66,7 +69,7 @@ export function BattingFormChart({ items }: { items: MatchPerformance[] }) {
               `v ${(item.payload as { opponent: string }).opponent}`,
             ]}
           />
-          <Bar dataKey="runs" name="Runs">
+          <Bar dataKey="runs" name="Runs" radius={TOP_RADIUS}>
             {data.map((d, i) => (
               <Cell key={i} fill={d.notOut ? PITCH_LIGHT : PITCH} />
             ))}
@@ -94,7 +97,7 @@ export function BowlingFormChart({ items }: { items: MatchPerformance[] }) {
     >
       <ResponsiveContainer>
         <BarChart data={data} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={GRID} />
           <XAxis dataKey="label" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
           <YAxis allowDecimals={false} width={28} />
           <Tooltip
@@ -103,7 +106,7 @@ export function BowlingFormChart({ items }: { items: MatchPerformance[] }) {
               `v ${(item.payload as { opponent: string }).opponent}`,
             ]}
           />
-          <Bar dataKey="wickets" name="Wickets" fill={LEATHER} />
+          <Bar dataKey="wickets" name="Wickets" fill={BALL} radius={TOP_RADIUS} />
         </BarChart>
       </ResponsiveContainer>
     </ChartFigure>
@@ -133,15 +136,15 @@ export function ComparisonChart({
     <ChartFigure title={title} description={description}>
       <ResponsiveContainer>
         <BarChart data={data} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={GRID} />
           <XAxis dataKey="label" tick={{ fontSize: 12 }} />
           <YAxis width={40} />
           <Tooltip
             formatter={(value) => (value === null ? "Not available" : Number(value).toFixed(2))}
           />
           <Legend />
-          <Bar dataKey="a" name={names[0]} fill={PITCH} />
-          <Bar dataKey="b" name={names[1]} fill={LEATHER} />
+          <Bar dataKey="a" name={names[0]} fill={PITCH} radius={TOP_RADIUS} />
+          <Bar dataKey="b" name={names[1]} fill={SKY} radius={TOP_RADIUS} />
         </BarChart>
       </ResponsiveContainer>
     </ChartFigure>
@@ -162,7 +165,7 @@ export function SplitChart({
     <ChartFigure title={title} description={description}>
       <ResponsiveContainer>
         <BarChart data={data} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={GRID} />
           <XAxis
             dataKey="label"
             tick={{ fontSize: 11 }}
@@ -173,7 +176,7 @@ export function SplitChart({
           />
           <YAxis allowDecimals={false} width={40} />
           <Tooltip />
-          <Bar dataKey="value" name="Runs" fill={PITCH} />
+          <Bar dataKey="value" name="Runs" fill={PITCH} radius={TOP_RADIUS} />
         </BarChart>
       </ResponsiveContainer>
     </ChartFigure>

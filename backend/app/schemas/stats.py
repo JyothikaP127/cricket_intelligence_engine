@@ -29,6 +29,19 @@ class PlayerRef(ApiModel):
     name: str = Field(description="Display name (Cricsheet unique name)")
 
 
+class PlayerPhoto(ApiModel):
+    """A freely licensed photo from Wikimedia Commons, matched to the player by ESPNcricinfo ID
+    through Wikidata. Show the attribution (author, licence, file page) wherever it is used."""
+
+    thumbnail_url: str = Field(description="Wikimedia thumbnail (330 px wide)")
+    file_page_url: str = Field(description="Commons file page (source and full licence)")
+    author: str | None = Field(description="Author as given on Commons (plain text)")
+    license: str = Field(description="Licence short name, e.g. 'CC BY-SA 4.0'")
+    license_url: str | None
+    wikidata_id: str = Field(description="Wikidata item the photo was taken from")
+    source: str = "Wikimedia Commons"
+
+
 class TeamRef(ApiModel):
     id: int
     name: str
@@ -191,6 +204,7 @@ class PlayerSearchResult(ApiModel):
     formats: list[str]
     matches: int
     last_match_date: date | None
+    photo: PlayerPhoto | None = Field(default=None, description="Verified photo, if any")
 
 
 class PlayerSearchResponse(ApiModel):
@@ -216,6 +230,7 @@ class PlayerProfileResponse(ApiModel):
     aliases: list[str]
     identifiers: dict[str, str] = Field(description="External IDs, e.g. {'cricinfo': '253802'}")
     formats: list[FormatAppearanceOut] = Field(description="Formats with imported matches")
+    photo: PlayerPhoto | None = Field(default=None, description="Verified photo, if any")
     coverage: Coverage
     source: DataSource
 
@@ -303,6 +318,7 @@ class RecentFormResponse(ApiModel):
 
 class ComparisonSideOut(ApiModel):
     player: PlayerRef
+    photo: PlayerPhoto | None = Field(default=None, description="Verified photo, if any")
     sample: Sample
     batting: BattingStats
     bowling: BowlingStats

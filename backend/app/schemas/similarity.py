@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import Field
 
 from app.schemas.meta import DataSource
-from app.schemas.stats import ApiModel, Coverage, PlayerRef
+from app.schemas.stats import ApiModel, Coverage, PlayerPhoto, PlayerRef
 
 ProfileName = Literal["batting", "bowling", "allround"]
 
@@ -55,6 +55,7 @@ class MetricDifference(ApiModel):
 class SimilarPlayer(ApiModel):
     rank: int
     player: PlayerRef
+    photo: PlayerPhoto | None = Field(default=None, description="Verified photo, if any")
     similarity_score: float = Field(
         description="100 * exp(-rms_difference): 100 = identical standardised profile"
     )

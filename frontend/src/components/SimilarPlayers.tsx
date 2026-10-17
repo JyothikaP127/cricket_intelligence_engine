@@ -5,6 +5,7 @@ import type { ApiFormat, SimilarPlayersResponse, SimilarityProfile } from "../ap
 import { api } from "../api/endpoints";
 import { keyOf } from "../lib/filters";
 import { date, formatLabel, int, num } from "../lib/format";
+import PlayerAvatar, { photoTitle } from "./PlayerAvatar";
 import { useApi } from "../lib/useApi";
 import { EmptyState, ErrorState, Loading, Notice, inputClass, labelClass } from "./ui";
 
@@ -103,30 +104,47 @@ export default function SimilarPlayers({
           {d.results.map((r) => (
             <li
               key={r.player.id}
-              className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+              className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/80 transition hover:shadow-md hover:ring-pitch-200 sm:p-5"
             >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p>
-                  <span className="mr-2 text-sm text-slate-500">#{r.rank}</span>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="relative" title={photoTitle(r.photo)}>
+                    <PlayerAvatar id={r.player.id} name={r.player.name} photo={r.photo} size="md" />
+                    <span className="absolute -top-1 -left-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-sun-300 px-1 text-xs font-bold text-sun-900 ring-2 ring-white">
+                      #{r.rank}
+                    </span>
+                  </span>
                   <Link
-                    className="font-semibold text-pitch-800 hover:underline"
+                    className="truncate font-display text-lg font-bold text-pitch-900 hover:underline"
                     to={`/players/${r.player.id}?format=${d.format}&tab=similar`}
                   >
                     {r.player.name}
                   </Link>
-                </p>
-                <p className="text-sm">
-                  <span className="font-semibold">Similarity {num(r.similarity_score, 1)}</span>
-                  <span className="text-slate-600">
-                    {" "}
-                    / 100 · typical gap {num(r.rms_difference, 2)} SD
-                  </span>
-                </p>
+                </div>
+                <div className="w-full text-sm sm:w-56">
+                  <p>
+                    <span className="font-semibold text-pitch-950">
+                      Similarity {num(r.similarity_score, 1)}
+                    </span>
+                    <span className="text-slate-600">
+                      {" "}
+                      / 100 · typical gap {num(r.rms_difference, 2)} SD
+                    </span>
+                  </p>
+                  <div aria-hidden="true" className="mt-1.5 h-2 rounded-full bg-slate-100">
+                    <div
+                      className="h-2 rounded-full bg-gradient-to-r from-sky-400 via-pitch-500 to-pitch-700"
+                      style={{ width: `${Math.max(0, Math.min(100, r.similarity_score))}%` }}
+                    />
+                  </div>
+                </div>
               </div>
               <p className="mt-1 text-sm text-slate-700">{r.explanation}</p>
               <p className="mt-1 text-xs text-slate-600">{sampleText(r.sample, d.profile)}</p>
               <details className="mt-2 text-sm">
-                <summary className="cursor-pointer text-pitch-800">Metric by metric</summary>
+                <summary className="cursor-pointer font-semibold text-pitch-800">
+                  Metric by metric
+                </summary>
                 <div className="mt-2 overflow-x-auto">
                   <table className="w-full text-sm">
                     <caption className="sr-only">
@@ -168,8 +186,10 @@ export default function SimilarPlayers({
         </ol>
       )}
 
-      <details className="rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
-        <summary className="cursor-pointer font-medium">How similarity is calculated</summary>
+      <details className="rounded-2xl bg-white/90 p-4 text-sm shadow-sm ring-1 ring-slate-200/80">
+        <summary className="cursor-pointer font-semibold text-pitch-900">
+          How similarity is calculated
+        </summary>
         <p className="mt-2 text-slate-700">{d.method}</p>
         <p className="mt-2 text-slate-700">
           A score of 100 means an identical standardised profile; about 61 means the metrics differ

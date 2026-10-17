@@ -9,6 +9,7 @@ import { searchTeamOptions, searchVenueOptions } from "../components/pickers";
 import {
   EmptyState,
   ErrorState,
+  FormatChip,
   Loading,
   PageHeader,
   Pagination,
@@ -23,7 +24,7 @@ import {
   validDate,
   withParams,
 } from "../lib/filters";
-import { date, formatLabel, text } from "../lib/format";
+import { date, text } from "../lib/format";
 import { useApi } from "../lib/useApi";
 
 const SEASON = /^\d{4}(\/\d{2})?$/;
@@ -179,12 +180,12 @@ export default function MatchesPage() {
           </EmptyState>
         ) : (
           <>
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/80">
               <table className="w-full min-w-[44rem] text-sm">
                 <caption className="sr-only">
                   Matches, {order === "newest_first" ? "newest" : "oldest"} first
                 </caption>
-                <thead className="border-b border-slate-200 bg-slate-50 text-left">
+                <thead className="border-b border-pitch-100 bg-pitch-50 text-left text-pitch-950">
                   <tr>
                     <th scope="col" className="px-3 py-2 font-semibold">
                       Date
@@ -205,12 +206,17 @@ export default function MatchesPage() {
                 </thead>
                 <tbody>
                   {matches.data.items.map((m) => (
-                    <tr key={m.id} className="border-b border-slate-100 hover:bg-pitch-50">
+                    <tr
+                      key={m.id}
+                      className="border-b border-slate-100 transition hover:bg-cream-100/80"
+                    >
                       <td className="whitespace-nowrap px-3 py-2">{date(m.start_date)}</td>
-                      <td className="px-3 py-2">{formatLabel(m.format)}</td>
+                      <td className="px-3 py-2">
+                        <FormatChip format={m.format} />
+                      </td>
                       <td className="px-3 py-2">
                         <Link
-                          className="font-medium text-pitch-800 underline-offset-2 hover:underline"
+                          className="font-semibold text-pitch-800 underline-offset-2 hover:underline"
                           to={`/matches/${m.id}`}
                         >
                           {m.teams.map((t) => t.name).join(" v ")}

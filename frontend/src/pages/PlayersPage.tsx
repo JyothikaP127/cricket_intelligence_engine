@@ -2,16 +2,18 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { api } from "../api/endpoints";
+import PlayerAvatar, { photoTitle } from "../components/PlayerAvatar";
 import {
   EmptyState,
   ErrorState,
+  FormatChip,
   Loading,
   PageHeader,
   Pagination,
   inputClass,
 } from "../components/ui";
 import { keyOf, positiveInt, withParams } from "../lib/filters";
-import { date, formatLabel } from "../lib/format";
+import { date } from "../lib/format";
 import { useApi, useDebouncedValue } from "../lib/useApi";
 
 const PAGE_SIZE = 20;
@@ -44,7 +46,7 @@ export default function PlayersPage() {
         crumbs={[{ label: "Home", to: "/" }, { label: "Players" }]}
       />
       <form role="search" onSubmit={(e) => e.preventDefault()} className="mb-6 max-w-xl">
-        <label htmlFor="player-search" className="mb-1 block text-sm font-medium text-slate-700">
+        <label htmlFor="player-search" className="mb-1 block text-sm font-semibold text-slate-700">
           Search players
         </label>
         <input
@@ -83,26 +85,37 @@ export default function PlayersPage() {
                   {results.data.pagination.total === 1 ? "player" : "players"} found
                   {results.status === "loading" && " · updating…"}
                 </p>
-                <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-sm">
+                <ul className="grid gap-3 sm:grid-cols-2">
                   {results.data.items.map((p) => (
                     <li key={p.id}>
                       <Link
                         to={`/players/${p.id}`}
-                        className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 hover:bg-pitch-50"
+                        title={photoTitle(p.photo)}
+                        className="lift flex h-full items-center gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/80 hover:ring-pitch-300"
                       >
-                        <span>
-                          <span className="font-semibold text-slate-900">{p.unique_name}</span>
+                        <PlayerAvatar id={p.id} name={p.unique_name} photo={p.photo} size="md" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-display text-lg font-bold text-pitch-950">
+                            {p.unique_name}
+                          </span>
                           {p.matched_value !== p.unique_name && (
-                            <span className="ml-2 text-sm text-slate-600">
+                            <span className="block truncate text-sm text-slate-600">
                               matched “{p.matched_value}”
                             </span>
                           )}
+                          <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm text-slate-600">
+                            {p.formats.length ? (
+                              p.formats.map((f) => <FormatChip key={f} format={f} />)
+                            ) : (
+                              <span>No imported matches</span>
+                            )}
+                            <span>
+                              · {p.matches} matches · last {date(p.last_match_date)}
+                            </span>
+                          </span>
                         </span>
-                        <span className="text-sm text-slate-600">
-                          {p.formats.length
-                            ? p.formats.map(formatLabel).join(" · ")
-                            : "No imported matches"}{" "}
-                          · {p.matches} matches · last {date(p.last_match_date)}
+                        <span aria-hidden="true" className="text-xl text-pitch-400">
+                          ›
                         </span>
                       </Link>
                     </li>

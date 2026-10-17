@@ -77,6 +77,14 @@ GET /api/v1/players?q=virat%20kohli
 **Profile** — `id`, `name`, `unique_name`, `aliases`, external `identifiers`, and `formats`
 played (matches, first/last match date, teams) within the imported data.
 
+**Photos** — search results, profiles, comparison sides (`players[].photo`), Similar Players
+results (`results[].photo`) and favourites carry an optional `photo`. It is `null` when there is
+no verified photo; the website then shows the player's initials. Otherwise it contains
+`thumbnail_url` (a 330 px Wikimedia thumbnail), `file_page_url` (the Commons file page),
+`author`, `license`, `license_url`, `wikidata_id` and `source` (`"Wikimedia Commons"`). Show
+the author and licence wherever the photo is used. Photos are matched by ESPNcricinfo ID only;
+see [data-sources.md](data-sources.md#9-player-photos).
+
 **Statistics** — filters: `format`, `from`, `to`, `opponent`, `venue`, `innings` (1–4),
 `combined`.
 - With `format`: one entry in `results`.
