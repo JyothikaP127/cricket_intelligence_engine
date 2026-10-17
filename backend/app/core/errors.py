@@ -7,6 +7,7 @@ Every error body has the shape::
 Internal exception messages are logged, never returned to the client.
 """
 
+import json
 import logging
 from collections.abc import Mapping
 from http import HTTPStatus
@@ -17,6 +18,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DBAPIError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import Scope
 
 from app.core.request_id import REQUEST_ID_HEADER
 
@@ -52,6 +54,14 @@ def _status_slug(status_code: int) -> str:
 
 def _request_id(request: Request) -> str | None:
     return getattr(request.state, "request_id", None)
+
+
+def error_body_json(scope: Scope, code: str, message: str) -> bytes:
+    """The standard error envelope as JSON bytes, for responses sent from ASGI middleware."""
+    request_id = scope.get("state", {}).get("request_id")
+    return json.dumps(
+        {"error": {"code": code, "message": message, "request_id": request_id}}
+    ).encode()
 
 
 def error_response(

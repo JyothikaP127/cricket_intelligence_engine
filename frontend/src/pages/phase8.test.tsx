@@ -153,6 +153,19 @@ describe("Similar players", () => {
     ).toBe("bowling");
   });
 
+  it("warns visibly when similarity data is stale and stays quiet when it is current", async () => {
+    mockApi(playerHandler(() => ({ body: similarResponse({ features_stale: true }) })));
+    renderAt("/players/ba607b88?format=odi&tab=similar", "/players/:playerId", <PlayerPage />);
+    expect(await screen.findByText(/similarity results are out of date/i)).toBeVisible();
+  });
+
+  it("does not show a stale warning for current similarity data", async () => {
+    mockApi(playerHandler(() => ({ body: similarResponse() })));
+    renderAt("/players/ba607b88?format=odi&tab=similar", "/players/:playerId", <PlayerPage />);
+    await screen.findByRole("list", { name: "Similar players" });
+    expect(screen.queryByText(/similarity results are out of date/i)).not.toBeInTheDocument();
+  });
+
   it("shows API errors with a retry action", async () => {
     mockApi(
       playerHandler(() => ({

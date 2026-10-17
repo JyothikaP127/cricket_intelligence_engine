@@ -59,8 +59,13 @@ All variables are documented in [`.env.example`](../.env.example).
   own domain via a rewrite/proxy (`/api/*` → backend), keep `SameSite=Lax`, and leave
   `VITE_API_BASE_URL` empty.
 - `CORS_ORIGINS` must list the exact frontend origin(s).
-- Run uvicorn with `--proxy-headers` (and the platform's trusted proxy settings) so per-IP rate
-  limits see the real client IP instead of the load balancer.
+- Per-IP rate limits need the real visitor IP. Behind the frontend proxy, set
+  `TRUSTED_PROXY_SECRET` (the proxy adds it as `X-Origin-Secret`; requests without it are refused
+  with 403 `direct_access_forbidden`) and `CLIENT_IP_HEADER` (e.g. `x-real-ip`). The header is
+  trusted only on requests that carried the secret, so it cannot be forged by calling the API host
+  directly. Without this, the socket peer is used. See deployment.md.
+- Every `/api` response is sent with `Cache-Control: no-store` so no CDN or proxy caches
+  personal data.
 - Apply migration `0004` (`python -m alembic upgrade head`) before deploying the new code.
 
 ## Known limitations

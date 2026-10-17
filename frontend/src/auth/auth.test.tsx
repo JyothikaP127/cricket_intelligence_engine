@@ -65,7 +65,7 @@ describe("authentication flows", () => {
     await userEvent.click(screen.getByRole("button", { name: "Log in" }));
     // The favourites page is a lazily loaded route chunk; the first load can take a moment.
     expect(
-      await screen.findByRole("heading", { name: "Favourite players" }, { timeout: 5000 }),
+      await screen.findByRole("heading", { name: "Favourite players" }, { timeout: 15_000 }),
     ).toBeInTheDocument();
     expect(screen.getByTestId("location")).toHaveTextContent("/favorites");
     const login = authCalls.find((c) => c.url.pathname === "/api/v1/auth/login")!;

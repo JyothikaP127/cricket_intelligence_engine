@@ -410,4 +410,5 @@ Full design and limitations: [security.md](security.md).
 | 6 | Frontend: home, player search/profiles, comparison, matches/scorecards, coverage ✅ |
 | 7 | Accounts (Argon2id, cookie sessions, CSRF, rate limits), favourites, saved comparisons ✅ |
 | 8 | Historical backfill (2000 target; Cricsheet data from 2001/2002/2005), coverage metadata, explainable player similarity ✅ |
-| Later | Production deployment; AI assistant (order to be confirmed) |
+| 9 | Production deployment: proxy-aware rate limits, no-store API responses, deployment checks and transfer tooling (prepared; hosting approved: Azure for Students and Vercel; not yet deployed) |
+| Later | AI assistant |

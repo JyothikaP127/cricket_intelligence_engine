@@ -88,6 +88,15 @@ class Settings(BaseSettings):
     auth_login_window_minutes: int = Field(default=15, ge=1, le=1440)
     auth_register_max_per_hour: int = Field(default=10, ge=1, le=1000)  # per IP
 
+    # --- Reverse proxy (Phase 9) --------------------------------------------------------------
+    # When the API is only reachable through the frontend's proxy (e.g. a Vercel rewrite), the
+    # proxy adds X-Origin-Secret with this value and the API rejects /api requests without it,
+    # so the forwarded client-IP header below cannot be forged by calling the API directly.
+    trusted_proxy_secret: SecretStr | None = None
+    # Header carrying the visitor's IP, set by that proxy (e.g. "x-real-ip"). Used for per-IP
+    # rate limits only together with TRUSTED_PROXY_SECRET; otherwise the socket peer is used.
+    client_ip_header: str | None = None
+
     @field_validator("app_env", "log_level", mode="before")
     @classmethod
     def _lowercase(cls, value: object) -> object:
@@ -99,6 +108,8 @@ class Settings(BaseSettings):
         "jwt_secret",
         "auth_cookie_secure",
         "auth_cookie_domain",
+        "trusted_proxy_secret",
+        "client_ip_header",
         mode="before",
     )
     @classmethod
@@ -147,6 +158,15 @@ class Settings(BaseSettings):
                 raise ValueError("JWT_SECRET (at least 32 characters) is required in production")
             if self.auth_cookie_secure is False:
                 raise ValueError("AUTH_COOKIE_SECURE cannot be false in production")
+        if self.client_ip_header and self.trusted_proxy_secret is None:
+            raise ValueError(
+                "CLIENT_IP_HEADER requires TRUSTED_PROXY_SECRET (otherwise the IP can be forged)"
+            )
+        if (
+            self.trusted_proxy_secret is not None
+            and len(self.trusted_proxy_secret.get_secret_value()) < 32
+        ):
+            raise ValueError("TRUSTED_PROXY_SECRET must be at least 32 characters")
         if self.auth_cookie_samesite == "none" and not self.cookie_secure:
             raise ValueError("AUTH_COOKIE_SAMESITE=none requires Secure cookies")
         if self.jwt_secret is None:

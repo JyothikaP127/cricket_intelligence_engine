@@ -50,6 +50,14 @@ export default function SimilarPlayers({
         describes recorded statistics only; it is not a prediction and does not mean equal ability.
       </Notice>
 
+      {d.features_stale && (
+        <Notice tone="warning">
+          These similarity results are out of date: matches have been imported since the similarity
+          data was built ({date(d.features_built_at.slice(0, 10))}), so recent matches are not
+          reflected. They will refresh when the data is rebuilt.
+        </Notice>
+      )}
+
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <label htmlFor="similar-profile" className={labelClass}>

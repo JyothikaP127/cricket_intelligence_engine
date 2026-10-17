@@ -60,7 +60,19 @@ def clear_session_cookies(response: Response, settings: Settings) -> None:
 
 
 def client_ip(request: Request) -> str:
-    # Behind a proxy, run uvicorn with --proxy-headers so request.client is the real client.
+    """The visitor's IP for per-IP rate limits.
+
+    Behind the trusted frontend proxy (TRUSTED_PROXY_SECRET verified by TrustedProxyMiddleware)
+    the first address in CLIENT_IP_HEADER is used; otherwise the socket peer. Without that
+    configuration a platform proxy may make every visitor look like the same address, which
+    only makes the per-IP limit stricter; a forged header is never trusted.
+    """
+    settings: Settings = request.app.state.settings
+    if settings.client_ip_header and getattr(request.state, "via_trusted_proxy", False):
+        forwarded = request.headers.get(settings.client_ip_header, "")
+        first = forwarded.split(",")[0].strip()
+        if first:
+            return first[:64]
     return request.client.host if request.client else "unknown"
 
 

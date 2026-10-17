@@ -16,9 +16,11 @@ from app.api import health
 from app.api.v1.common import register_stats_error_handlers
 from app.api.v1.router import API_V1_PREFIX
 from app.api.v1.router import router as api_v1_router
+from app.core.cache import NoStoreMiddleware
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
+from app.core.proxy import TrustedProxyMiddleware
 from app.core.request_id import REQUEST_ID_HEADER, RequestIDMiddleware
 from app.db.session import create_db_engine, create_session_factory
 
@@ -87,8 +89,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
 
-    # Middleware added last runs first: CORS wraps everything, including request IDs.
+    # Middleware added last runs first: CORS wraps everything, including request IDs; the
+    # trusted-proxy check (when configured) runs after a request ID has been assigned.
+    if settings.trusted_proxy_secret is not None:
+        app.add_middleware(
+            TrustedProxyMiddleware, secret=settings.trusted_proxy_secret.get_secret_value()
+        )
     app.add_middleware(RequestIDMiddleware)
+    app.add_middleware(NoStoreMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

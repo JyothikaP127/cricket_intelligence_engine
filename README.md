@@ -8,8 +8,9 @@ separate throughout the application.
 
 > **Status:** Phase 8 — historical Cricsheet data (target 2000-01-01; Tests from 2001-12-19, ODIs
 > from 2002-06-27, T20Is from 2005-02-17; 7,118 matches) and explainable player similarity, on
-> top of the statistics API, React frontend and user accounts. Production deployment and the AI
-> assistant come later. See the [phased plan](docs/architecture.md#phased-plan).
+> top of the statistics API, React frontend and user accounts. Phase 9 (production deployment) is
+> prepared, with hosting approved (Azure for Students and Vercel) but not yet deployed
+> ([docs/deployment.md](docs/deployment.md)). See the [phased plan](docs/architecture.md#phased-plan).
 
 ## Requirements
 - All statistics must be calculated from verified match data.
@@ -31,7 +32,7 @@ Alembic · PostgreSQL · pytest
 | [docs/statistics-definitions.md](docs/statistics-definitions.md) | How every statistic is calculated |
 | [docs/api.md](docs/api.md) | Every API endpoint, parameters, responses, errors, examples |
 | [docs/security.md](docs/security.md) | Accounts, password hashing, sessions, CSRF, rate limits, production requirements, limitations |
-| [docs/deployment.md](docs/deployment.md) | Hosting plan (Vercel/Cloudflare Pages, Render, Neon), env vars |
+| [docs/deployment.md](docs/deployment.md) | Hosting comparison and recommendation, production configuration, database transfer, verification, troubleshooting |
 | [docs/transcript-workflow.md](docs/transcript-workflow.md) | Required transcript export and HTML conversion process |
 
 ## Repository layout
@@ -67,6 +68,10 @@ hosting dashboards. Real environment variables override `.env`.
 | `DATA_RAW_DIR` | no (`data/raw`) | Downloaded archives and register files |
 | `DATA_PROCESSED_DIR` | no (`data/processed`) | Data-quality reports |
 | `IMPORT_FROM_DATE` | no (`2000-01-01`) | Default earliest match start date for imports (pass `--from` to be explicit) |
+| `JWT_SECRET` | production only | Signs sessions; ≥ 32 random characters, persistent (see docs/security.md) |
+| `AUTH_*` | no | Session lifetimes, cookie flags and rate limits (see `.env.example`) |
+| `TRUSTED_PROXY_SECRET` | production behind the `/api` proxy | Shared secret the frontend proxy sends as `X-Origin-Secret`; direct API calls are refused |
+| `CLIENT_IP_HEADER` | with the secret | Visitor-IP header set by the proxy (Vercel: `x-real-ip`) for per-IP rate limits |
 
 ## Backend setup (Windows, Git Bash or PowerShell)
 
@@ -353,6 +358,14 @@ cd ../frontend && npm run gen:api                 # regenerates src/api/schema.t
 ```
 
 `backend/tests/test_openapi_snapshot.py` fails if the committed schema is out of date.
+
+## Deployment
+
+Production setup is documented in [docs/deployment.md](docs/deployment.md): hosting options
+with verified limits and prices, the recommended plan, environment variables, the database
+transfer and its verification (`scripts/compare_databases.py`), similarity rebuilds, and
+`scripts/check_deployment.py`, which verifies a live site end to end and measures its response
+times. Nothing is deployed until the hosting plan is approved.
 
 ## Data and attribution
 Ball-by-ball data from [Cricsheet](https://cricsheet.org), licensed under the
