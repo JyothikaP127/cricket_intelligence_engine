@@ -6,11 +6,11 @@ head-to-head analysis, match exploration, favorites, and an AI assistant.
 Initial formats: men's international **Test**, **ODI** and **T20I**, kept
 separate throughout the application.
 
-> **Status:** Phase 8 — historical Cricsheet data (target 2000-01-01; Tests from 2001-12-19, ODIs
-> from 2002-06-27, T20Is from 2005-02-17; 7,118 matches) and explainable player similarity, on
-> top of the statistics API, React frontend and user accounts. Phase 9 (production deployment) is
-> prepared, with hosting approved (Azure for Students and Vercel) but not yet deployed
-> ([docs/deployment.md](docs/deployment.md)). See the [phased plan](docs/architecture.md#phased-plan).
+> **Status:** Phase 9: deployed at **https://cricket-intelligence-xi.vercel.app** (Vercel
+> frontend, Azure App Service backend and Azure PostgreSQL in India South Central; see
+> [docs/deployment.md](docs/deployment.md)). It includes historical Cricsheet data (target
+> 2000-01-01; Tests from 2001-12-19, ODIs from 2002-06-27, T20Is from 2005-02-17; 7,118 matches),
+> explainable player similarity, the statistics API, the React frontend and user accounts. See the [phased plan](docs/architecture.md#phased-plan).
 
 ## Requirements
 - All statistics must be calculated from verified match data.

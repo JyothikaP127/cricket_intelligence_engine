@@ -392,7 +392,7 @@ Full design and limitations: [security.md](security.md).
 
 ## Future features
 
-- **AI assistant (Phase 9, after core analytics):** the backend calls the
+- **AI assistant (later phase, after core analytics; not implemented):** the backend calls the
   Claude API with *tools* that hit our own stats services, so answers about
   site statistics quote verified numbers and cite their coverage. General
   cricket answers are clearly marked as not coming from site data. The API
@@ -410,5 +410,5 @@ Full design and limitations: [security.md](security.md).
 | 6 | Frontend: home, player search/profiles, comparison, matches/scorecards, coverage ✅ |
 | 7 | Accounts (Argon2id, cookie sessions, CSRF, rate limits), favourites, saved comparisons ✅ |
 | 8 | Historical backfill (2000 target; Cricsheet data from 2001/2002/2005), coverage metadata, explainable player similarity ✅ |
-| 9 | Production deployment: proxy-aware rate limits, no-store API responses, deployment checks and transfer tooling (prepared; hosting approved: Azure for Students and Vercel; not yet deployed) |
+| 9 | Production deployment: proxy-aware rate limits, no-store API responses, deployment checks and transfer tooling (deployed: Vercel Hobby + Azure App Service B1 + Azure PostgreSQL B1ms, India South Central) |
 | Later | AI assistant |

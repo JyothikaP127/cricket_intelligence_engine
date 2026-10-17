@@ -1,11 +1,54 @@
 # Deployment
 
-Status (2026-10-17): **prepared, not deployed.** The code and configuration below are ready. The
-project owner has approved the hosting plan: Azure for Students (PostgreSQL Flexible Server B1MS
-and App Service Linux B1, Central India) plus Vercel Hobby. Nothing has been provisioned yet. The
-final resource plan is confirmed with the owner before anything is created. Any action that could
-cause an out-of-pocket charge (payment method, paid subscription, trial, upgrade) needs separate,
-explicit approval.
+Status (2026-10-17): **deployed and verified live.**
+
+- Website: **https://cricket-intelligence-xi.vercel.app** (Vercel Hobby)
+- API: `https://ci-cricket-api.azurewebsites.net`, which only accepts `/api` requests that come
+  through the website; health endpoints are public.
+
+Any action that could cause an out-of-pocket charge (payment method, paid subscription, trial,
+upgrade, removing the spending limit) needs separate, explicit approval from the project owner.
+
+## Live deployment
+
+All Azure resources are in subscription "Azure for Students" (spending limit **On**, no payment
+method), resource group `rg-cricket-intelligence`, region **India South Central**
+(`indiasouthcentral`). The university's Azure policy only allows `indonesiacentral`,
+`koreacentral`, `indiasouthcentral`, `eastasia` and `uaenorth`, so Central India could not be used.
+
+| Resource | Name | Configuration | Cost |
+|---|---|---|---|
+| PostgreSQL Flexible Server | `ci-cricket-db` | Burstable Standard_B1ms, PostgreSQL 18.6, 32 GB Premium SSD (P4), auto-grow off, 7-day locally redundant backups, no HA, no geo-backup, no replicas, TLS required. Database `cricket` owned by the app role `ci_app`; the admin login is used only for maintenance | Student free allowance (750 h B1MS + 32 GB storage + 32 GB backup, 12 months) |
+| App Service plan | `asp-cricket-intelligence` | Linux B1, 1 instance | $0.018/h ≈ $13.14/month from the $100 student credit (≈ 7.5 months) |
+| Web app | `ci-cricket-api` | Python 3.11, Always On, HTTPS only, TLS ≥ 1.2, FTP/basic publishing off, health check `/health/ready`, start command below | included in the plan |
+| Vercel project | `cricket-intelligence` (team `jyothika3`) | Hobby; `frontend/vercel.json` proxies `/api/*` to the web app with the origin secret; env var `ORIGIN_SECRET` (Production, sensitive) | $0 |
+
+Database firewall: one rule per App Service outbound IP (31 `appsvc-*` rules). There is no
+"allow all Azure services" rule and no rule for any personal IP. To run maintenance from a laptop
+(migrations, imports, similarity rebuilds), add a temporary rule for that IP and delete it
+afterwards:
+
+```bash
+az postgres flexible-server firewall-rule create -g rg-cricket-intelligence --server-name ci-cricket-db \
+  --name admin-temp --start-ip-address <your-ip> --end-ip-address <your-ip>
+az postgres flexible-server firewall-rule delete -g rg-cricket-intelligence --server-name ci-cricket-db \
+  --name admin-temp --yes
+```
+
+If the App Service plan is ever scaled or moved and its outbound IPs change
+(`az webapp show -g rg-cricket-intelligence -n ci-cricket-api --query possibleOutboundIpAddresses`),
+add rules for the new IPs, or `/health/ready` will report the database unavailable.
+
+Secrets (database passwords, `JWT_SECRET`, `TRUSTED_PROXY_SECRET`/`ORIGIN_SECRET`) were generated
+locally and written straight into the App Service settings and the Vercel environment. They are
+not stored anywhere else. To rotate one:
+- Database password: `az postgres flexible-server update --admin-password`, or `ALTER ROLE ci_app PASSWORD` followed by updating `DATABASE_URL`.
+- `TRUSTED_PROXY_SECRET`: set the new value on both sides (App Service and Vercel), then redeploy Vercel.
+- `JWT_SECRET`: changing it logs everyone out.
+
+Stopping the web app does **not** stop the B1 charge; only deleting the App Service plan does.
+When the student credit runs out or the 12-month offer ends, Azure disables the subscription
+(the site goes offline) rather than charging, unless it is renewed or upgraded.
 
 ## What has to be hosted
 
@@ -45,8 +88,11 @@ over the Hobby limits pauses the feature; it is not billed.
 
 ## Recommendation
 
-1. **Database: Azure Database for PostgreSQL Flexible Server, B1MS, PostgreSQL 18, Central
-   India, via Azure for Students** — holds the full 0.93 GB with 30 GB to spare, no card, $0 for
+This was the recommendation before provisioning. It was approved and deployed in India South
+Central instead of Central India, because of the subscription's region policy (see above).
+
+1. **Database: Azure Database for PostgreSQL Flexible Server, B1MS, PostgreSQL 18, via Azure for
+   Students** — holds the full 0.93 GB with 30 GB to spare, no card, $0 for
    12 months, same major version as local (dump/restore is exact).
 2. **Backend: Azure App Service (Linux, Python 3.11), same region** — B1 for responsive pages
    (≈ $13/month from the student credit) or F1 at $0 with cold starts and a daily CPU quota.
@@ -80,16 +126,23 @@ Backend (App Service / Render environment variables):
 | `AUTH_COOKIE_SECURE` | leave empty (Secure is forced in production) |
 | `LOG_LEVEL` | `info` |
 
-Frontend (Vercel project settings): root directory `frontend`, build command `npm run build`,
-output `dist`, `VITE_API_BASE_URL` **empty** (same-origin `/api`), and the environment variable
-`ORIGIN_SECRET` (used by `vercel.json`, never exposed to the browser). Copy
-[`deploy/vercel.example.json`](../deploy/vercel.example.json) to `frontend/vercel.json` and set
-the backend host.
+Frontend (Vercel): `frontend/vercel.json`, created from
+[`deploy/vercel.example.json`](../deploy/vercel.example.json), sets the framework (`vite`), build
+command, output directory `dist` and the `/api` proxy. A project created with
+`vercel project add` has no framework preset, so without these settings the build looks for
+`build/` and fails. `VITE_API_BASE_URL` stays **empty** (same-origin `/api`). The environment
+variable `ORIGIN_SECRET` is used only by `vercel.json` and never reaches the browser. Deploy
+from `frontend/` with `vercel deploy --prod`. Vercel Hobby only accepts deployments whose latest
+Git commit author email belongs to the Vercel account (this repository uses
+`jyothikap@iisc.ac.in`); otherwise the deployment is "Blocked".
 
-Backend start command: `python -m uvicorn app.main:create_app --factory --host 0.0.0.0
---port $PORT --workers 2` (App Service: port `8000`; Render: `$PORT`). Health check path:
-`/health/ready` (stays reachable without the proxy secret). Python 3.11, build with
-`pip install -r requirements.txt` from `backend/`.
+Backend start command (App Service "startup command"):
+`python -m uvicorn app.main:create_app --factory --host 0.0.0.0 --port ${PORT:-8000} --workers 2`.
+App settings also include `SCM_DO_BUILD_DURING_DEPLOYMENT=true`, so App Service runs
+`pip install -r requirements.txt` on deploy. Health check path: `/health/ready` (reachable
+without the proxy secret). Deploy the backend as a zip of `app/`, `alembic/`, `alembic.ini`,
+`requirements.txt` and `pyproject.toml` (no `.venv`, tests or caches):
+`az webapp deploy -g rg-cricket-intelligence -n ci-cricket-api --src-path backend.zip --type zip`.
 
 ### How the production security settings fit together
 
@@ -103,11 +156,31 @@ Backend start command: `python -m uvicorn app.main:create_app --factory --host 0
   per-IP limit stricter but never weaker).
 - Every `/api` response carries `Cache-Control: no-store`, so the CDN never caches personal data.
 
-## Database transfer (after approval)
+## Database transfer
 
-The production database is created from the verified local database rather than re-imported, so
-match IDs, hashes, the import history (`requested_from`) and similarity features are identical.
-Account data from development is **not** copied.
+The production database was created from the verified local database rather than re-imported, so
+match IDs, hashes, the import history (`requested_from`, `import_runs`, `import_issues`) and the
+similarity features are identical. Account data from development was **not** copied.
+
+On Azure the `public` schema belongs to `azure_pg_admin`. Before restoring as the app role, run
+these as the admin:
+
+```sql
+CREATE ROLE ci_app LOGIN PASSWORD '...';
+GRANT ci_app TO <admin>;
+CREATE DATABASE cricket OWNER ci_app;
+GRANT USAGE, CREATE ON SCHEMA public TO ci_app;
+```
+
+Then restore with `--username ci_app --dbname cricket`, so the app role owns every table, and
+run `ANALYZE`.
+
+Result on 2026-10-17:
+- The dump was 47 MB and took 2.5 minutes to restore.
+- Production holds 881 MB, with all 28 tables, 51 indexes and 278 constraints.
+- `compare_databases.py` reported "IDENTICAL cricket data".
+- Reconciliation passed for 7,118 matches and 15,729 innings with 0 internal failures, and showed only the two documented source discrepancies.
+- The Alembic revision is `0005 (head)`.
 
 ```powershell
 # 1. Dump cricket data only (prompted for the local password; file is gitignored)
@@ -170,6 +243,21 @@ favourites, saved comparisons, refresh and logout. It then times representative 
 call and median), including the long-career statistics that take 2–5 s locally, so production
 latency is measured rather than assumed.
 
+Live results, 2026-10-17, measured through the Vercel site from the IISc network:
+- All 23 non-account checks passed.
+- Medians of 3 runs:
+  - Search, profile, form, matchup, scorecard, similar players and coverage: 0.3–0.8 s.
+  - Kohli's ODI statistics for 2008–09: 0.5 s.
+  - Splits: 2.9 s.
+  - Longest Test career statistics: 4.1 s.
+  - All-formats statistics: 4.3 s.
+  - Test comparison: 4.4 s.
+- First calls after a restart are slower (up to 19 s for a Test comparison) while the
+  database's cache warms up.
+
+The `--auth` checks register a throwaway account (`deploy-check-…@example.com`). The project owner
+runs them, and they leave that test account in the production database.
+
 ## Troubleshooting
 
 | Symptom | Likely cause |
@@ -180,13 +268,19 @@ latency is measured rather than assumed.
 | `/health/ready` returns 503 | Database unreachable: firewall rule / `sslmode=require` / credentials |
 | Startup error about `JWT_SECRET` or `TRUSTED_PROXY_SECRET` | Missing or shorter than 32 characters in production |
 | Similar players shows the out-of-date warning | Matches imported without `python -m app.services.similarity build` |
-| First request after idle is very slow | Scale-to-zero / sleeping tier cold start |
+| First request after idle is very slow | Scale-to-zero / sleeping tier cold start, or a cold database cache after a restart |
+| Vercel deployment "Blocked: the commit author doesn't have permission" | The latest commit's author email is not an email on the Vercel account; fix the repository `git config user.email` for new commits (never rewrite history) |
+| Vercel build "No Output Directory named build" | `vercel.json` is missing `framework`/`outputDirectory` (see Configuration) |
+| `az webapp deploy` reports "site failed to start within 10 mins" | The health check failed because the database was unreachable (missing firewall rules); add the rules and restart the app |
+| `pg_restore`: permission denied for schema public | Run the `GRANT USAGE, CREATE ON SCHEMA public` step above |
+| Resource creation denied by policy | The subscription only allows certain regions (`az policy assignment list`) |
 
 ## Security checklist
 
 - No secrets in Git, `VITE_*` variables or docs; `.env`, dumps and data are gitignored.
 - HTTPS only (both providers terminate TLS); Secure cookies forced in production.
 - Backend reachable for `/api` only through the frontend proxy (origin secret).
-- Database: provider firewall limited to the backend (and, temporarily, the admin's IP during
-  the transfer); TLS required.
+- Database: firewall limited to the backend's outbound IPs. The admin's IP was allowed only
+  during the transfer and has been removed. TLS is required, and the app uses its own role, not
+  the admin login.
 - Rate limits on login/registration use the real visitor IP.
