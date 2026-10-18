@@ -4,11 +4,16 @@ Usage (from ``backend/``; standard library only)::
 
     python scripts/check_deployment.py --site https://your-frontend.example
     python scripts/check_deployment.py --site https://... --api https://your-api.example \\
-        --expect-direct-forbidden --expect-matches 7118 --auth --runs 3 --json report.json
+        --expect-direct-forbidden --expect-matches 8361 --expect-ipl-matches 1243 \\
+        --auth --runs 3 --json report.json
 
 ``--site`` is the public website (the API is reached through its ``/api`` proxy, exactly as a
 browser does). ``--api`` is the backend host, used only for ``/health`` and ``/health/ready``
 and to confirm that direct API calls are refused when the trusted-proxy secret is configured.
+
+``--expect-matches`` checks the total of all imported matches; ``--expect-ipl-matches`` checks
+the IPL count (IPL is optional coverage, but when present it must stay separate: unfiltered
+statistics must list only Test, ODI and T20I).
 
 ``--auth`` registers a throwaway account (``deploy-check-<random>@example.com`` with a random
 password that is never printed), then exercises login state, cookies, CSRF, favourites, saved
@@ -101,7 +106,15 @@ class Client:
         return status, payload, hdrs, elapsed
 
 
-def check_api(site: Client, report: Report, expect_matches: int | None) -> None:
+INTERNATIONAL = {"test", "odi", "t20i"}
+
+
+def check_api(
+    site: Client,
+    report: Report,
+    expect_matches: int | None,
+    expect_ipl_matches: int | None = None,
+) -> None:
     status, body, headers, _ = site.request("GET", "/api/v1")
     report.check("API reachable through the site proxy", status == 200, f"HTTP {status}")
     report.check(
@@ -113,12 +126,26 @@ def check_api(site: Client, report: Report, expect_matches: int | None) -> None:
     if report.check("coverage", status == 200, f"HTTP {status}"):
         cov = body["coverage"]
         formats = {d["format"]: d for d in cov["dataset"]}
-        report.check("coverage lists Test, ODI and T20I", set(formats) == {"test", "odi", "t20i"})
+        report.check("coverage lists Test, ODI and T20I", set(formats) >= INTERNATIONAL)
+        unexpected = sorted(set(formats) - INTERNATIONAL - {"ipl"})
+        report.check("no unexpected formats", not unexpected, ", ".join(unexpected) or "none")
         total = sum(d["matches"] for d in cov["dataset"])
         if expect_matches is not None:
             report.check("imported match count", total == expect_matches, f"{total} matches")
-        earliest = min(d["first_match_date"] for d in cov["dataset"])
+        ipl = formats.get("ipl")
+        if expect_ipl_matches is not None:
+            count = ipl["matches"] if ipl else 0
+            report.check("IPL match count", count == expect_ipl_matches, f"{count} matches")
+        if ipl is not None:
+            report.check(
+                "IPL coverage starts with the 2008 season",
+                str(ipl["first_match_date"]).startswith("2008"),
+                str(ipl["first_match_date"]),
+            )
+        earliest = min(d["first_match_date"] for f, d in formats.items() if f in INTERNATIONAL)
         report.check("historical coverage (pre-2005 matches)", earliest < "2005-01-01", earliest)
+        if ipl is not None:
+            check_ipl_separation(site, report)
         report.check(
             "requested target reported", "requested_from" in cov, str(cov.get("requested_from"))
         )
@@ -181,6 +208,24 @@ def check_backend(api: str, report: Report, timeout: float, expect_forbidden: bo
             report.check("direct API access is refused", False, "HTTP 200")
         except urllib.error.HTTPError as exc:
             report.check("direct API access is refused", exc.code == 403, f"HTTP {exc.code}")
+
+
+def check_ipl_separation(site: Client, report: Report) -> None:
+    """IPL must never appear in international (unfiltered) statistics."""
+    status, body, _, _ = site.request("GET", f"/api/v1/players/{KOHLI}/stats")
+    listed = [r["format"] for r in body.get("results", [])] if status == 200 else []
+    report.check(
+        "unfiltered statistics are international only",
+        status == 200 and listed == ["test", "odi", "t20i"],
+        ", ".join(listed) or f"HTTP {status}",
+    )
+    status, body, _, _ = site.request("GET", f"/api/v1/players/{KOHLI}/stats?format=ipl")
+    results = body.get("results", []) if status == 200 else []
+    report.check(
+        "IPL statistics are served separately",
+        len(results) == 1 and results[0]["format"] == "ipl" and results[0]["sample"]["matches"] > 0,
+        f"HTTP {status}",
+    )
 
 
 def check_auth(site: Client, report: Report) -> None:
@@ -268,7 +313,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--site", required=True, type=http_url, help="public website URL")
     parser.add_argument("--api", type=http_url, help="backend URL for /health checks")
     parser.add_argument("--expect-direct-forbidden", action="store_true")
-    parser.add_argument("--expect-matches", type=int)
+    parser.add_argument("--expect-matches", type=int, help="total imported matches")
+    parser.add_argument("--expect-ipl-matches", type=int, help="imported IPL matches")
     parser.add_argument(
         "--auth", action="store_true", help="exercise accounts (creates a test account)"
     )
@@ -282,7 +328,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.api:
         check_backend(args.api, report, args.timeout, args.expect_direct_forbidden)
     check_pages(site, report)
-    check_api(site, report, args.expect_matches)
+    check_api(site, report, args.expect_matches, args.expect_ipl_matches)
     if args.auth:
         check_auth(site, report)
     measure(site, report, args.runs)
