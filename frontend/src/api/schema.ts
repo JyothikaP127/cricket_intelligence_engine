@@ -856,7 +856,7 @@ export interface components {
       notes: string[];
       /**
        * Requested From
-       * @description Earliest match start date requested by the imports (the target). The earliest date actually available per format is dataset[].first_match_date, which can be later because Cricsheet has no earlier ball-by-ball data. null = no lower bound was requested, or nothing has been imported.
+       * @description Earliest match start date requested by the international imports (the target; IPL-only imports are not counted). The earliest date actually available per format is dataset[].first_match_date, which can be later because Cricsheet has no earlier ball-by-ball data. null = no lower bound was requested, or nothing has been imported.
        */
       requested_from?: string | null;
     };

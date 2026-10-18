@@ -245,3 +245,15 @@ def test_saved_comparison_with_an_older_date_range(client: TestClient) -> None:
     samples = [side["sample"] for side in body["result"]["players"]]
     assert [s["matches"] for s in samples] == [1, 1]
     assert all(s["first_match_date"] == "2009-02-13" for s in samples)
+
+
+def test_an_ipl_only_full_history_import_keeps_the_international_target(
+    client: TestClient, engine: Engine, tmp_path
+) -> None:
+    """Production imports the IPL with --all-dates (no lower bound). That run must not erase the
+    international import target (it did before this was fixed, hiding the coverage note)."""
+    _, stats = run_import(engine, build_raw_dir(tmp_path), Selection([MatchFormat.IPL], None, None))
+    assert sum(stats.selected.values()) == 3  # the run selected matches, without a lower bound
+    cov = client.get("/api/v1/coverage").json()["coverage"]
+    assert cov["requested_from"] == "2000-01-01"
+    assert any("requested from 2000-01-01" in n for n in cov["notes"])

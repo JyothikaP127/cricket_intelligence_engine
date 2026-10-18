@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import Connection, and_, func, or_, select, text
 from sqlalchemy.orm import aliased
 
+from app.ingest.sources import INTERNATIONAL_FORMATS
 from app.models import (
     ImportRun,
     Match,
@@ -451,13 +452,19 @@ def dataset_coverage(conn: Connection) -> list[dict]:
 
 
 def import_target_from(conn: Connection) -> date | None:
-    """Earliest start date requested by a completed import that selected matches (``None`` if
-    any such import had no lower bound, or there are none)."""
+    """Earliest start date requested by a completed import of international matches that
+    selected matches (``None`` if any such import had no lower bound, or there are none).
+
+    IPL-only imports are ignored: the target describes the international history (the IPL
+    began in 2008 and is always imported in full, which says nothing about international
+    coverage)."""
+    international = [str(f) for f in INTERNATIONAL_FORMATS]
     rows = conn.execute(
         select(ImportRun.date_from).where(
             ImportRun.command == "import",
             ImportRun.status.in_(("succeeded", "completed_with_errors")),
             ImportRun.matches_selected > 0,
+            or_(ImportRun.formats.is_(None), ImportRun.formats.overlap(international)),
         )
     ).scalars()
     dates = list(rows)
