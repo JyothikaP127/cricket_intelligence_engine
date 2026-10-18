@@ -41,10 +41,20 @@ Commit the transcript files separately from code changes.
 
 ## Checklist (end of project)
 
-- [ ] All work committed and pushed.
-- [ ] `/export transcript.md`
-- [ ] Convert to HTML (Turn N labels, collapsible responses, standalone).
-- [ ] Open the HTML in a browser and spot-check turns.
-- [ ] Secret review of both files, then commit and push `transcripts/`.
+- [x] All work committed and pushed.
+- [x] `/export transcript.md`
+- [x] Convert to HTML (Turn N labels, collapsible responses, standalone).
+- [x] Open the HTML in a browser and spot-check turns.
+- [x] Secret review of both files, then commit and push `transcripts/`.
 
-Status: workflow documented. The transcript is exported once, at the end of the project.
+Status (2026-10-18): **done.** The conversation was exported and converted into
+`transcripts/transcript.md` (sanitized export) and `transcripts/transcript.html`. The page has 11
+numbered turns, each followed by a response that is collapsed by default, plus Expand all and
+Collapse all buttons and a list of turns. It is a single file that makes no external requests.
+
+- **Secret review:** 2 passwords inside connection strings were replaced with `<redacted>`. Both
+  were the public `.env.example` placeholder. No tokens, keys, cookies, production connection
+  strings or personal IP addresses were found.
+- **Limitation:** Claude Code compacts long conversations, so the export starts after the last
+  compaction. Earlier work appears as the carried-over summary shown under "Before Turn 1", and
+  in the Git history and docs.
