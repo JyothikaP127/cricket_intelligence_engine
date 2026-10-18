@@ -258,8 +258,8 @@ is 409 `limit_reached`; a missing/expired/revoked session is 401 (refresh once, 
 ### Meta and health
 
 `GET /coverage` returns `coverage` with `dataset` (per format: matches, `first_match_date`,
-`last_match_date` — the dates actually available), `requested_from` (the import target date,
-which can be earlier than any available match) and `notes`.
+`last_match_date` — the dates actually available), `requested_from` (the international import target date,
+which can be earlier than any available match; IPL-only imports do not change it) and `notes`.
 
 `GET /api/v1` returns the API version and `data_source` (Cricsheet attribution); `GET /health`
 and `GET /health/ready` are unchanged from Phase 2.

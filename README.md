@@ -7,11 +7,17 @@ Formats: men's international **Test**, **ODI** and **T20I**, and the men's **Ind
 League (IPL)**, kept separate throughout the application. IPL statistics are never added to
 international totals ("all formats" means Test, ODI and T20I).
 
-> **Status:** Phase 9: deployed at **https://cricket-intelligence-xi.vercel.app** (Vercel
-> frontend, Azure App Service backend and Azure PostgreSQL in India South Central; see
-> [docs/deployment.md](docs/deployment.md)). It includes historical Cricsheet data (target
-> 2000-01-01; Tests from 2001-12-19, ODIs from 2002-06-27, T20Is from 2005-02-17; 7,118 matches),
-> explainable player similarity, the statistics API, the React frontend and user accounts. See the [phased plan](docs/architecture.md#phased-plan).
+> **Status:** deployed and verified live at **https://cricket-intelligence-xi.vercel.app**.
+> - Hosting: a Vercel frontend, an Azure App Service backend
+>   (`https://ci-cricket-api.azurewebsites.net`) and Azure PostgreSQL in India South Central. See
+>   [docs/deployment.md](docs/deployment.md).
+> - Data: 8,361 Cricsheet matches. The 7,118 international matches are targeted from 2000-01-01:
+>   Tests start 2001-12-19, ODIs 2002-06-27 and T20Is 2005-02-17. The 1,243 IPL matches cover
+>   2008 to 2026, and the IPL was added on 2026-10-18.
+> - Features: explainable player similarity, the statistics API, the React frontend and user
+>   accounts.
+>
+> See the [phased plan](docs/architecture.md#phased-plan).
 
 ## Requirements
 - All statistics must be calculated from verified match data.
@@ -33,7 +39,7 @@ Alembic · PostgreSQL · pytest
 | [docs/statistics-definitions.md](docs/statistics-definitions.md) | How every statistic is calculated |
 | [docs/api.md](docs/api.md) | Every API endpoint, parameters, responses, errors, examples |
 | [docs/security.md](docs/security.md) | Accounts, password hashing, sessions, CSRF, rate limits, production requirements, limitations |
-| [docs/deployment.md](docs/deployment.md) | Hosting comparison and recommendation, production configuration, database transfer, verification, troubleshooting |
+| [docs/deployment.md](docs/deployment.md) | Live deployment, hosting comparison, production configuration, database transfer, IPL rollout record, recovery procedure, verification, troubleshooting, known issues |
 | [docs/transcript-workflow.md](docs/transcript-workflow.md) | Required transcript export and HTML conversion process |
 
 ## Repository layout
@@ -158,7 +164,7 @@ separate format `IPL`. Seasons are named by the year played (Cricsheet's "2007/0
 are not merged), and Impact Player substitutes are credited with the match. After importing, run
 `python scripts/check_ipl_identities.py` (read-only identity checks) and
 `python -m app.services.similarity build --formats ipl`. The import added about 70 MB to the local
-database.
+database and 78 MB to production.
 
 Run from `backend/` with the virtual environment active. `download` and `validate` need no
 database; `import` and `report` need `DATABASE_URL` and an up-to-date schema.
@@ -388,7 +394,9 @@ Production setup is documented in [docs/deployment.md](docs/deployment.md): host
 with verified limits and prices, the recommended plan, environment variables, the database
 transfer and its verification (`scripts/compare_databases.py`), similarity rebuilds, and
 `scripts/check_deployment.py`, which verifies a live site end to end and measures its response
-times. Nothing is deployed until the hosting plan is approved.
+times. It also has the IPL rollout record, the recovery procedure (rollback, partial failures,
+data removal and backups) and the known issues. Any new paid resource or upgrade needs the project
+owner's approval first.
 
 ## Data and attribution
 International and IPL ball-by-ball data from [Cricsheet](https://cricsheet.org), licensed under

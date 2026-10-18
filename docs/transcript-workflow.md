@@ -47,4 +47,4 @@ Commit the transcript files separately from code changes.
 - [ ] Open the HTML in a browser and spot-check turns.
 - [ ] Secret review of both files, then commit and push `transcripts/`.
 
-Status: workflow documented. No transcript has been exported yet.
+Status: workflow documented. The transcript is exported once, at the end of the project.

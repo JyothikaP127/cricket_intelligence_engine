@@ -68,7 +68,10 @@ Build Cricket Intelligence, a full-stack cricket analytics application.
   colour is decoration only, so always show the format name. Keep WCAG AA contrast, visible
   focus, alt text, and layouts that work from 390 px phones up to desktop.
 
-## Production (deployed 2026-10-17)
+## Production (deployed 2026-10-17; IPL added 2026-10-18)
+- Live: backend commit `9b51715`, frontend `9c4baac`, schema `0006`. Production has 8,361
+  matches: Test 896, ODI 2,596, T20I 3,626 and IPL 1,243. The rollout record and recovery
+  procedure are in `docs/deployment.md`.
 - Website: https://cricket-intelligence-xi.vercel.app (Vercel Hobby, project
   `cricket-intelligence`, team `jyothika3`). `frontend/vercel.json` proxies `/api/*` to the
   backend and adds the origin secret.
@@ -90,11 +93,13 @@ Build Cricket Intelligence, a full-stack cricket analytics application.
   `.venv`, tests or caches), then
   `az webapp deploy -g rg-cricket-intelligence -n ci-cricket-api --src-path backend.zip --type zip`.
   After deploying, check `/health/ready`.
+- Production `DATABASE_URL` goes only into a single command's environment and is never printed.
+  Use `export MSYS_NO_PATHCONV=1` in Git Bash before `az` commands that take paths.
 - Schema or data changes: add a temporary firewall rule for your IP, run
   `python -m alembic upgrade head` (before deploying code that needs it), the import and
   `python -m app.services.similarity build` against production, then **delete the rule**.
 - After any deployment, verify live with `python scripts/check_deployment.py --site <site>
-  --api <api> --expect-direct-forbidden --expect-matches <n>`. The project owner runs the
+  --api <api> --expect-direct-forbidden --expect-matches 8361 --expect-ipl-matches 1243`. The project owner runs the
   `--auth` variant, because it creates a test account.
 
 ## Testing commands

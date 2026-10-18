@@ -155,7 +155,8 @@ Field mapping (source → table.column):
    3 ODIs from 2002 and 1 Test from 2001; some matches have no data file). Careers that began
    earlier are only partly covered, so totals differ from official records. Every statistic must
    state the matches and date range it is based on; the API reports the requested target
-   (`coverage.requested_from`) separately from the actual dates per format.
+   (`coverage.requested_from`, set by the international imports) separately from the actual dates
+   per format.
 2. **Withheld Afghanistan matches.** Since 14 November 2024 Cricsheet withholds matches involving
    Afghanistan's men's team or played in the Afghanistan Premier League (archive READMEs on
    2026-10-16: 14 Tests, 159 ODIs, 163 T20Is). Afghanistan players' records, and opponents'
@@ -178,7 +179,7 @@ Field mapping (source → table.column):
    registry IDs are present only in newer (1.3.0) files.
 5. **No session, ball-tracking, fielding-position or shot data.** Test "phases" by session are
    not available.
-7. **IPL** (import run #6, 2026-10-18, local): all **1,243** matches from the first season
+6. **IPL** (import run #6, 2026-10-18, local): all **1,243** matches from the first season
    (2008-04-18) to 2026-05-31, **295,732** deliveries, 0 rejected; 6 warnings, all the
    `retired out` dismissal kind (handled as out, not credited to the bowler). 809 players appear
    in IPL squads; 19 franchise names are stored.
@@ -204,7 +205,13 @@ Field mapping (source → table.column):
      matches; 304 are IPL-only.
    - Local database growth from the IPL import: **+70.2 MB** (900 → 970 MB), of which deliveries
      +62.0 MB, match squads +3.0 MB, wickets +1.8 MB.
-6. **Unknown enum values** (new match types, dismissal kinds, methods) are accepted where they
+   - **Production** (also import run #6 there, 2026-10-18). The results matched the local
+     import: 1,243 inserted, 0 rejected, 295,732 deliveries and the same 6 warnings.
+     International counts were unchanged, and the database grew by 78 MB (881 → 959 MB).
+     Reconciliation and the identity checks passed, and `compare_databases.py` reports
+     identical cricket data. IPL-only imports do not change `coverage.requested_from`, the
+     international import target.
+7. **Unknown enum values** (new match types, dismissal kinds, methods) are accepted where they
    do not affect storage and are flagged for review.
 
 ## 7. Pipeline commands

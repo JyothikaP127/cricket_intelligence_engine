@@ -1,6 +1,12 @@
 # Deployment
 
-Status (2026-10-17): **deployed and verified live.**
+Status: **deployed and verified live** (first release 2026-10-17; IPL added 2026-10-18).
+
+| Part | Deployed from | Notes |
+|---|---|---|
+| Backend (App Service) | commit `9b51715` (2026-10-18) | zip of `app/`, `alembic/`, `alembic.ini`, `requirements.txt`, `pyproject.toml` |
+| Frontend (Vercel) | commit `9c4baac` (2026-10-18) | the built files are the same for `9b51715`, which changed only TypeScript types |
+| Database schema | Alembic `0006` (head) | Test 896, ODI 2,596, T20I 3,626 and IPL 1,243 matches (8,361 in total) |
 
 - Website: **https://cricket-intelligence-xi.vercel.app** (Vercel Hobby)
 - API: `https://ci-cricket-api.azurewebsites.net`, which only accepts `/api` requests that come
@@ -20,7 +26,7 @@ method), resource group `rg-cricket-intelligence`, region **India South Central*
 |---|---|---|---|
 | PostgreSQL Flexible Server | `ci-cricket-db` | Burstable Standard_B1ms, PostgreSQL 18.6, 32 GB Premium SSD (P4), auto-grow off, 7-day locally redundant backups, no HA, no geo-backup, no replicas, TLS required. Database `cricket` owned by the app role `ci_app`; the admin login is used only for maintenance | Student free allowance (750 h B1MS + 32 GB storage + 32 GB backup, 12 months) |
 | App Service plan | `asp-cricket-intelligence` | Linux B1, 1 instance | $0.018/h ≈ $13.14/month from the $100 student credit (≈ 7.5 months) |
-| Web app | `ci-cricket-api` | Python 3.11, Always On, HTTPS only, TLS ≥ 1.2, FTP/basic publishing off, health check `/health/ready`, start command below | included in the plan |
+| Web app | `ci-cricket-api` | Python 3.11, Always On, HTTPS only, TLS ≥ 1.2, FTP/basic publishing off, health check intended to be `/health/ready` (see "Known issues"), start command below | included in the plan |
 | Vercel project | `cricket-intelligence` (team `jyothika3`) | Hobby; `frontend/vercel.json` proxies `/api/*` to the web app with the origin secret; env var `ORIGIN_SECRET` (Production, sensitive) | $0 |
 
 Database firewall: one rule per App Service outbound IP (31 `appsvc-*` rules). There is no
@@ -56,7 +62,7 @@ When the student credit runs out or the 12-month offer ends, Azure disables the 
 |---|---|
 | Frontend | Static Vite build (`frontend/dist`), HTTPS, SPA fallback for client-side routes, a same-site `/api` proxy (keeps session cookies first-party and `SameSite=Lax`) |
 | Backend | Python 3.11 FastAPI app (`uvicorn app.main:create_app --factory`), outbound access to PostgreSQL, a health check on `/health/ready` |
-| Database | PostgreSQL 16–18 with **≈ 0.93 GB** today: 943 MB `pg_database_size`, of which 470 MB table data and 464 MB indexes (`deliveries` alone 410 MB data + 415 MB indexes). It grows with every Cricsheet update (≈ 60–70 MB per year: the 2,627 matches from 2023-01 to 2026-10 took 239 MB) and with account activity |
+| Database | PostgreSQL 16–18. Production holds **959 MB** since the IPL import (2026-10-18; 881 MB before). Before the IPL import the local database had 943 MB `pg_database_size`, of which 470 MB table data and 464 MB indexes (`deliveries` alone 410 MB data + 415 MB indexes). It grows with every Cricsheet update (≈ 60–70 MB per year: the 2,627 matches from 2023-01 to 2026-10 took 239 MB) and with account activity |
 
 ## Hosting options (official sources, checked 2026-10-17)
 
@@ -213,7 +219,7 @@ Alternative without a dump: `python -m alembic upgrade head` against production,
 from a local machine (≈ 45 minutes; same result, new row IDs).
 
 Future migrations: run `python -m alembic upgrade head` against production from a local
-terminal **before** deploying code that needs them. The API does not check the schema revision
+terminal **before** deploying code that needs them (the IPL rollout below is a worked example). The API does not check the schema revision
 itself (the importer does), so deploying code ahead of its migration causes errors.
 
 ## Updating data and similarity features
@@ -227,16 +233,92 @@ itself (the importer does), so deploying code ahead of its migration causes erro
    visible warning ("These similarity results are out of date…") above the results, so stale
    results are never presented silently. Rebuilding clears it.
 
+## Running maintenance against production safely
+
+Commands that need the production database (migrations, imports, similarity builds,
+reconciliation, `compare_databases.py`) run from a local terminal:
+
+1. Add the temporary firewall rule `admin-temp` for your own IP (see "Live deployment").
+2. Put the production `DATABASE_URL` into the environment of **that one command only**, for
+   example by reading it from the App Service settings
+   (`az webapp config appsettings list ... --query "[?name=='DATABASE_URL'].value | [0]" -o tsv`)
+   into a shell variable inside a small wrapper script that then runs the command. Never echo it,
+   write it to a file, paste it into chat or put it on the command line. Environment variables
+   override the local `.env`, so the local file stays unchanged.
+3. Take a read-only snapshot first (revision, match and delivery counts per format, row counts per
+   table, database size), so every later step can be compared against it.
+4. Delete `admin-temp` as soon as the work is done and confirm that only the 31 `appsvc-*` rules
+   remain.
+
+In Git Bash, run `export MSYS_NO_PATHCONV=1` before `az` commands that take paths or resource
+IDs. Otherwise Git Bash rewrites arguments that start with `/`, for example `/health/ready`
+becomes `C:/Program Files/Git/health/ready`.
+
+## IPL rollout record (2026-10-18)
+
+Each step was checked before the next one started.
+
+1. **Pre-checks.**
+   - Local: backend tests, frontend tests, lint, format, type check and build passed.
+   - Archive: the SHA-256 of `ipl_male_json.zip` matched the manifest.
+   - Compatibility: the previous release (`a069684`) was tested against schema `0006` with IPL
+     data and worked, so a code rollback stays possible.
+   - Azure: the subscription is enabled and the spending limit is on.
+2. **Migration** `0005 → 0006`. It only widens three format check constraints
+   (`ck_matches_format_valid`, `ck_player_format_features_format_valid`,
+   `ck_saved_comparisons_format_valid`). Afterwards, all 28 tables and every row count were the
+   same as in the snapshot, and `check_deployment.py --expect-matches 7118` passed.
+3. **Backend** deployed from `fe5cd80`. Health was ready, 24/24 checks passed, `format=ipl`
+   returned 0 matches, and Kohli's international totals were unchanged.
+4. **Import:** `python -m app.ingest import --formats ipl --all-dates`. It took about 50 minutes,
+   and the archive hash was checked again first.
+   - Results: 1,243 inserted, 0 rejected, 295,732 deliveries, 0 errors. The 6 warnings are all
+     the documented `retired out` dismissal kind.
+   - Test, ODI and T20I match and delivery counts, people, users, favourites and saved
+     comparisons were unchanged.
+   - Teams went from 111 to 130 and the database from 881 MB to 959 MB.
+5. **Derived data and checks.**
+   - `similarity build --formats ipl`: 816 IPL players.
+   - `reconcile --format IPL`: 2,514 innings, 0 internal failures, and all 1,201 targets, 545
+     margins and 16 ties check out.
+   - `check_ipl_identities.py`: 809 players, all in the register, and no shared ESPNcricinfo IDs.
+   - `compare_databases.py`: local and production have **IDENTICAL** cricket data at revision
+     `0006`.
+6. **Firewall:** `admin-temp` was deleted, and 31 `appsvc-*` rules remain.
+7. **Frontend** deployed with `vercel deploy --prod`.
+8. **Live verification** found that `coverage.requested_from` had become empty. The import target
+   was taken from every import, including the IPL-only one with no start date. This was fixed in
+   `9b51715` (IPL-only imports are now ignored, with a regression test). The backend was
+   redeployed without touching the database, and `requested_from` is `2000-01-01` again.
+
+## Recovery procedure
+
+When something fails, stop and inspect the current state before retrying. Prefer the least
+destructive option, and never roll back automatically.
+
+| Problem | Safest recovery |
+|---|---|
+| A backend release misbehaves | Redeploy the previous good commit as a zip (`git archive --format=zip -o backend.zip <commit>:backend app alembic alembic.ini requirements.txt pyproject.toml`, then `az webapp deploy ...`). Releases from `a069684` onward work with schema `0006`. Check any older commit against `0006` first. |
+| A frontend release misbehaves | Vercel keeps earlier deployments. Use `vercel rollback` (or `vercel promote <deployment-url>`), or deploy an earlier commit from `frontend/`. |
+| A migration fails part-way | PostgreSQL DDL is transactional, so Alembic rolls back a failed migration. Check `alembic current` and the format constraints before running anything again. |
+| An import fails part-way | Imports are per-match transactions and idempotent. Read the `import_runs` / `import_issues` rows and the report, then run the same import again: unchanged matches are skipped. |
+| IPL data must be removed | **Never run `DELETE FROM matches WHERE format='IPL'` automatically.** First inspect the foreign keys in the target database (`pg_constraint`). Locally, `matches` cascades to innings, deliveries, wickets, wicket_fielders, match_players, match_officials and match_awards. `player_format_features` and `similarity_builds` rows for IPL are separate, and IPL-only `teams` would remain (NO ACTION). Saved comparisons may use the `ipl` format. This needs the owner's explicit approval. |
+| Schema `0006` must be undone | Rarely needed, because older code works with `0006`. The downgrade re-adds the old checks as `NOT VALID`, so it does not touch existing rows. |
+| Data is lost or corrupted | Azure keeps 7 days of point-in-time backups. A restore always creates a **new** server, which costs money, so it needs the owner's explicit approval. |
+
 ## Verifying a deployment and measuring performance
 
 ```bash
 cd backend
 python scripts/check_deployment.py --site https://<frontend> --api https://<backend> \
-  --expect-direct-forbidden --expect-matches 7118 --auth --runs 3 --json live-check.json
+  --expect-direct-forbidden --expect-matches 8361 --expect-ipl-matches 1243 \
+  --auth --runs 3 --json live-check.json
 ```
 
 It checks health/readiness, refusal of direct API access, deep links (`/players/...`,
-`/compare`, `/saved`), coverage (7,118 matches, pre-2005 data, `requested_from`), search,
+`/compare`, `/saved`), coverage (the match total, the IPL count and its 2008 start, pre-2005
+data, `requested_from`), that unfiltered statistics are international only and IPL statistics
+are served separately, search,
 historical statistics, comparison, matchup, scorecard, similar players (not stale), 404 envelope
 and `no-store`; with `--auth` it registers a throwaway account and checks cookie flags, CSRF,
 favourites, saved comparisons, refresh and logout. It then times representative requests (first
@@ -255,6 +337,21 @@ Live results, 2026-10-17, measured through the Vercel site from the IISc network
 - First calls after a restart are slower (up to 19 s for a Test comparison) while the
   database's cache warms up.
 
+Live results, 2026-10-18, after the IPL rollout (backend `9b51715`, no `--auth`):
+- All 28 checks passed: 8,361 matches, 1,243 IPL, and `requested_from` 2000-01-01.
+- Medians of 2 runs:
+  - Search, profile, form, match history, matchup, scorecard, similar players and coverage:
+    0.3–0.7 s.
+  - Splits: 2.6 s.
+  - Longest Test career statistics: 2.7 s.
+  - All-formats statistics: 4.0 s.
+  - Test comparison: 4.2 s.
+- Spot checks:
+  - Kohli: Test 123, ODI 314 and T20I 118 matches, 555 in all formats, and IPL 282 kept
+    separate. In IPL 2016 he scored 973 runs with 4 hundreds.
+  - Match lists: IPL 2020 has 60 matches, and the default list has 7,118 international matches.
+  - Filters: a `season` with a non-IPL format returns 422, and there are 19 IPL franchises.
+
 The `--auth` checks register a throwaway account (`deploy-check-…@example.com`). The project owner
 runs them, and they leave that test account in the production database.
 
@@ -272,8 +369,23 @@ runs them, and they leave that test account in the production database.
 | Vercel deployment "Blocked: the commit author doesn't have permission" | The latest commit's author email is not an email on the Vercel account; fix the repository `git config user.email` for new commits (never rewrite history) |
 | Vercel build "No Output Directory named build" | `vercel.json` is missing `framework`/`outputDirectory` (see Configuration) |
 | `az webapp deploy` reports "site failed to start within 10 mins" | The health check failed because the database was unreachable (missing firewall rules); add the rules and restart the app |
+| `/coverage` has `requested_from: null` after an IPL import | Backend older than `9b51715` (the import target included the IPL-only import); deploy `9b51715` or later |
+| A path argument to `az` became `C:/Program Files/Git/...` | Git Bash path conversion; `export MSYS_NO_PATHCONV=1` and set it again |
 | `pg_restore`: permission denied for schema public | Run the `GRANT USAGE, CREATE ON SCHEMA public` step above |
 | Resource creation denied by policy | The subscription only allows certain regions (`az policy assignment list`) |
+
+## Known issues
+
+- **Health check path.** The web app's health-check setting is `C:/Program Files/Git/health/ready`
+  instead of `/health/ready`. Git Bash rewrote the path when it was first set, and it was noticed
+  on 2026-10-18. The platform's probe of that path gets a 404, but the site works and
+  `/health/ready` itself reports ready. The fix is free, but it changes a production setting and
+  restarts the app, so it needs the owner's approval:
+  `MSYS_NO_PATHCONV=1 az webapp config set -g rg-cricket-intelligence -n ci-cricket-api --generic-configurations '{"healthCheckPath": "/health/ready"}'`.
+- **Logging.** Application and HTTP logging is off on the App Service. Only platform and container
+  start-up logs are kept.
+- **Azure costs** were not yet reported on 2026-10-18. The credit showed US$100.00, and the cost
+  APIs returned no rows, which means "not yet reported", not $0.
 
 ## Security checklist
 
@@ -281,6 +393,6 @@ runs them, and they leave that test account in the production database.
 - HTTPS only (both providers terminate TLS); Secure cookies forced in production.
 - Backend reachable for `/api` only through the frontend proxy (origin secret).
 - Database: firewall limited to the backend's outbound IPs. The admin's IP was allowed only
-  during the transfer and has been removed. TLS is required, and the app uses its own role, not
+  during the transfer and the IPL rollout, and was removed each time. TLS is required, and the app uses its own role, not
   the admin login.
 - Rate limits on login/registration use the real visitor IP.
