@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 FIXTURES = Path(__file__).parent / "fixtures" / "cricsheet"
-ARCHIVE_NAMES = ("tests_male_json", "odis_male_json", "t20s_male_json")
+ARCHIVE_NAMES = ("tests_male_json", "odis_male_json", "t20s_male_json", "ipl_male_json")
 
 #: Default fixture match IDs by archive (used by the ingestion tests).
 FIXTURE_IDS: dict[str, list[str]] = {
@@ -52,7 +52,7 @@ def build_raw_dir(
     include_register: bool = True,
     include_extra: bool = False,
 ) -> Path:
-    """Create ``root/cricsheet`` with the three archives and register files.
+    """Create ``root/cricsheet`` with the four archives and register files.
 
     ``members`` maps archive name -> {member name: bytes}; by default every checked-in fixture
     of that archive is included unchanged. Returns ``root`` (the DATA_RAW_DIR).

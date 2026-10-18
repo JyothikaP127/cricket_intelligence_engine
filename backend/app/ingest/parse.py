@@ -251,7 +251,6 @@ def parse_match(raw: bytes, member_name: str, archive_name: str) -> ParsedMatch:
     match_type = _require(info, "match_type", str, "info")
     gender = _require(info, "gender", str, "info")
     team_type = _require(info, "team_type", str, "info")
-    fmt, excluded_reason = classify(match_type, team_type, gender)
 
     dates_raw = _require(info, "dates", list, "info")
     if not dates_raw:
@@ -277,6 +276,7 @@ def parse_match(raw: bytes, member_name: str, archive_name: str) -> ParsedMatch:
     venue_registry_id = venues_registry.get(venue) if isinstance(venues_registry, dict) else None
 
     event = _optional(info, "event", dict, "info") or {}
+    fmt, excluded_reason = classify(match_type, team_type, gender, event.get("name"))
     group = event.get("group")
     toss = _optional(info, "toss", dict, "info") or {}
     outcome = _require(info, "outcome", dict, "info")

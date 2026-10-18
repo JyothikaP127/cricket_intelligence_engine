@@ -36,12 +36,27 @@ export default function CoveragePage() {
               <dt className="font-medium text-slate-900">T20I</dt>
               <dd>
                 Men&apos;s official Twenty20 Internationals (20 overs; phases 1–6, 7–15, 16–20).
-                Domestic, franchise and non-official T20 matches are excluded.
+                Domestic and non-official T20 matches are excluded.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-medium text-slate-900">IPL</dt>
+              <dd>
+                The men&apos;s Indian Premier League, every season from 2008 (20 overs; phases 1–6,
+                7–15, 16–20). It is the only franchise competition included and is shown as its own
+                format. Seasons are named by the year they were played (Cricsheet labels the 2008,
+                2010 and 2020 seasons &quot;2007/08&quot;, &quot;2009/10&quot; and
+                &quot;2020/21&quot;). Franchise names are shown as recorded, so renamed franchises
+                appear separately: Delhi Daredevils / Delhi Capitals, Kings XI Punjab / Punjab
+                Kings, Royal Challengers Bangalore / Royal Challengers Bengaluru, and Rising Pune
+                Supergiants / Rising Pune Supergiant. Impact Player substitutes (from 2023) are
+                credited with the match, as is the player they replaced.
               </dd>
             </div>
           </dl>
           <p className="mt-3 text-sm text-slate-600">
-            Formats are never mixed unless a combined total is explicitly chosen.
+            Formats are never mixed. A combined total, when explicitly chosen, covers the three
+            international formats only; IPL statistics are always separate.
           </p>
         </Card>
       </div>
@@ -76,6 +91,13 @@ export default function CoveragePage() {
         <p className="text-sm text-slate-700">
           {coverage.data?.source.attribution ??
             "Ball-by-ball data from Cricsheet (https://cricsheet.org), licensed under the Open Data Commons Attribution License 1.0."}
+        </p>
+        <p className="mt-2 text-sm text-slate-700">
+          International and Indian Premier League data both come from Cricsheet&apos;s official
+          downloads under the same licence. &quot;Indian Premier League&quot;, &quot;IPL&quot; and
+          the franchise names are trademarks of their owners; they are used here only to describe
+          the data. This site is not affiliated with or endorsed by the BCCI, the IPL or any
+          franchise, and uses no team logos.
         </p>
         <p className="mt-2 text-sm">
           <a

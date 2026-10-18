@@ -34,8 +34,8 @@ export default function CoverageSummary({ coverage }: { coverage: CoverageRespon
       </table>
       {coverage.requested_from && (
         <p className="mt-2 text-xs text-slate-600">
-          Import target: matches from {date(coverage.requested_from)} onward. Where a format starts
-          later, Cricsheet has no earlier data for it.
+          Import target: matches from {date(coverage.requested_from)} onward. Where an international
+          format starts later, Cricsheet has no earlier data for it; the IPL began in 2008.
         </p>
       )}
     </div>

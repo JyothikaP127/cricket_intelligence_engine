@@ -14,6 +14,7 @@ from app.api.v1.common import (
     source,
 )
 from app.api.v1.params import (
+    FORMAT_HELP,
     FormatName,
     FromDate,
     InningsNumber,
@@ -68,7 +69,7 @@ def compare(
     player_a: PlayerParam,
     player_b: PlayerParam,
     query: StatsQueryDep,
-    phase: Annotated[Phase | None, Query(description="ODI/T20I phase applied to both")] = None,
+    phase: Annotated[Phase | None, Query(description="ODI/T20I/IPL phase applied to both")] = None,
 ) -> ComparisonResponse:
     return run_comparison(conn, player_a, player_b, query, phase)
 
@@ -81,25 +82,26 @@ def run_comparison(
         raise ApiError(
             422,
             "format_required",
-            "A single 'format' (test, odi or t20i) is required for comparisons.",
+            "A single 'format' (test, odi, t20i or ipl) is required for comparisons.",
             [{"loc": ["query", "format"], "msg": "required"}],
         )
     if player_a == player_b:
         raise ApiError(422, "same_player", "Choose two different players to compare.")
     if phase is not None and query.format == FormatName.test:
         raise ApiError(
-            422, "phase_not_available", "Phase comparisons are only defined for odi and t20i."
+            422, "phase_not_available", "Phase comparisons are only defined for odi, t20i and ipl."
         )
     refs = [player_ref(conn, player_a), player_ref(conn, player_b)]
     filters = applied_filters(
         conn,
         format=query.format.value,
-        date_from=query.date_from,
-        date_to=query.date_to,
+        date_from=query.match_dates[0],
+        date_to=query.match_dates[1],
         opponent_id=query.opponent_id,
         venue_id=query.venue_id,
         innings=query.innings_number,
         phase=phase.value if phase else None,
+        season=query.season,
     )
     shared: StatsFilter = query.to_filter()  # ONE filter object used for both players
     try:
@@ -152,7 +154,7 @@ def matchup(
     conn: DbConnection,
     batter: PlayerParam,
     bowler: PlayerParam,
-    format: Annotated[FormatName, Query(description="test, odi or t20i")],
+    format: Annotated[FormatName, Query(description=FORMAT_HELP)],
     date_from: FromDate = None,
     date_to: ToDate = None,
     venue_id: VenueId = None,

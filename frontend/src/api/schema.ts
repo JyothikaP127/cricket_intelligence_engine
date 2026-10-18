@@ -204,7 +204,8 @@ export interface paths {
     };
     /**
      * Search and list matches
-     * @description Matches ordered by start date (then ID, so paging is stable).
+     * @description Matches ordered by start date (then ID, so paging is stable). Without `format` only
+     *     international matches are listed; IPL matches are listed with `format=ipl`.
      */
     get: operations["list_matches_api_v1_matches_get"];
     put?: never;
@@ -431,7 +432,8 @@ export interface paths {
     /**
      * Player match history
      * @description Every match the player was listed in (paged), with their innings in it. Without
-     *     `format` all formats are listed (each item states its format; nothing is aggregated).
+     *     `format` the three international formats are listed (each item states its format;
+     *     nothing is aggregated); IPL matches are listed with `format=ipl`.
      */
     get: operations["match_history_api_v1_players__player_id__matches_get"];
     put?: never;
@@ -473,7 +475,7 @@ export interface paths {
     /**
      * Player splits
      * @description Batting and bowling grouped by `opponent`, `venue`, `innings`, `year` or `phase` for
-     *     one format. Phases: ODI 1-10/11-40/41-50, T20I 1-6/7-15/16-20 (over numbers); not
+     *     one format. Phases: ODI 1-10/11-40/41-50, T20I and IPL 1-6/7-15/16-20 (over numbers); not
      *     available for Tests (`available: false`).
      */
     get: operations["player_splits_api_v1_players__player_id__splits__by__get"];
@@ -494,9 +496,11 @@ export interface paths {
     };
     /**
      * Player statistics
-     * @description Batting, bowling and fielding. With `format`, one result; without it, one result **per
-     *     format** (formats are never mixed); `combined=true` returns one explicit all-format total.
-     *     `opponent` gives the head-to-head record against that team (team results are separate).
+     * @description Batting, bowling and fielding. With `format`, one result; without it, one result per
+     *     **international** format (Test, ODI, T20I; formats are never mixed). IPL statistics are
+     *     returned only with `format=ipl`. `combined=true` returns one explicit international total
+     *     (IPL excluded). `opponent` gives the head-to-head record against that team; `team` keeps
+     *     only matches the player played for that team (e.g. one IPL franchise).
      */
     get: operations["player_stats_api_v1_players__player_id__stats_get"];
     put?: never;
@@ -614,7 +618,7 @@ export interface components {
       date_rule: string;
       /**
        * Format
-       * @description test | odi | t20i, or 'all' for an explicit combined total
+       * @description test | odi | t20i | ipl, or 'all' (the three international formats; IPL is never included in 'all')
        */
       format: string;
       /** From */
@@ -624,6 +628,13 @@ export interface components {
       opponent?: components["schemas"]["TeamRef"] | null;
       /** Phase */
       phase?: string | null;
+      /**
+       * Season
+       * @description IPL season (year played), if filtered
+       */
+      season?: number | null;
+      /** @description The player's own team, if filtered */
+      team?: components["schemas"]["TeamRef"] | null;
       /** To */
       to?: string | null;
       venue?: components["schemas"]["VenueRef"] | null;
@@ -762,7 +773,7 @@ export interface components {
        * Format
        * @enum {string}
        */
-      format: "test" | "odi" | "t20i";
+      format: "test" | "odi" | "t20i" | "ipl";
       /** From */
       from?: string | null;
       /** Innings */
@@ -788,7 +799,7 @@ export interface components {
      */
     ComparisonPatch: {
       /** Format */
-      format?: ("test" | "odi" | "t20i") | null;
+      format?: ("test" | "odi" | "t20i" | "ipl") | null;
       /** From */
       from?: string | null;
       /** Innings */
@@ -1007,6 +1018,11 @@ export interface components {
       last_match_date: string;
       /** Matches */
       matches: number;
+      /**
+       * Team Refs
+       * @description The same teams with IDs (for the 'team' filter)
+       */
+      team_refs?: components["schemas"]["TeamRef"][];
       /** Teams */
       teams: string[];
     };
@@ -1026,7 +1042,7 @@ export interface components {
      * @description Accepted ``format`` values (lower case, as in the ingestion CLI).
      * @enum {string}
      */
-    FormatName: "test" | "odi" | "t20i";
+    FormatName: "test" | "odi" | "t20i" | "ipl";
     /** FormatStats */
     FormatStats: {
       batting: components["schemas"]["BattingStats"];
@@ -2440,9 +2456,9 @@ export interface operations {
         player_a: string;
         /** @description Cricsheet person ID */
         player_b: string;
-        /** @description ODI/T20I phase applied to both */
+        /** @description ODI/T20I/IPL phase applied to both */
         phase?: components["schemas"]["Phase"] | null;
-        /** @description test, odi or t20i */
+        /** @description test, odi, t20i or ipl (IPL is never mixed into international statistics) */
         format?: components["schemas"]["FormatName"] | null;
         /** @description Earliest match start date (YYYY-MM-DD), inclusive */
         from?: string | null;
@@ -2454,6 +2470,8 @@ export interface operations {
         venue?: number | null;
         /** @description Innings of the match (1-4) */
         innings?: number | null;
+        /** @description IPL season (the year it was played, e.g. 2020); only with format=ipl */
+        season?: number | null;
       };
       header?: never;
       path?: never;
@@ -2567,7 +2585,7 @@ export interface operations {
   list_matches_api_v1_matches_get: {
     parameters: {
       query?: {
-        /** @description test, odi or t20i */
+        /** @description test, odi, t20i or ipl; omitted = the three international formats */
         format?: components["schemas"]["FormatName"] | null;
         /** @description Earliest match start date (YYYY-MM-DD), inclusive */
         from?: string | null;
@@ -2577,7 +2595,7 @@ export interface operations {
         team?: number | null;
         /** @description Venue ID (see /venues) */
         venue?: number | null;
-        /** @description e.g. 2024 or 2023/24 */
+        /** @description e.g. 2024 or 2023/24 (Cricsheet label); with format=ipl the year the season was played, e.g. 2020 */
         season?: string | null;
         order?: components["schemas"]["Order"];
         /** @description 1-based page number */
@@ -2704,7 +2722,7 @@ export interface operations {
         batter: string;
         /** @description Cricsheet person ID */
         bowler: string;
-        /** @description test, odi or t20i */
+        /** @description test, odi, t20i or ipl (IPL is never mixed into international statistics) */
         format: components["schemas"]["FormatName"];
         /** @description Earliest match start date (YYYY-MM-DD), inclusive */
         from?: string | null;
@@ -3593,7 +3611,7 @@ export interface operations {
   recent_form_api_v1_players__player_id__form_get: {
     parameters: {
       query: {
-        /** @description test, odi or t20i */
+        /** @description test, odi, t20i or ipl (IPL is never mixed into international statistics) */
         format: components["schemas"]["FormatName"];
         /** @description Number of most recent matches */
         limit?: number;
@@ -3665,8 +3683,10 @@ export interface operations {
   match_history_api_v1_players__player_id__matches_get: {
     parameters: {
       query?: {
+        /** @description Only matches the player played for this team (ID) */
+        team?: number | null;
         order?: components["schemas"]["Order"];
-        /** @description test, odi or t20i */
+        /** @description test, odi, t20i or ipl (IPL is never mixed into international statistics) */
         format?: components["schemas"]["FormatName"] | null;
         /** @description Earliest match start date (YYYY-MM-DD), inclusive */
         from?: string | null;
@@ -3678,6 +3698,8 @@ export interface operations {
         venue?: number | null;
         /** @description Innings of the match (1-4) */
         innings?: number | null;
+        /** @description IPL season (the year it was played, e.g. 2020); only with format=ipl */
+        season?: number | null;
         /** @description 1-based page number */
         page?: number;
         /** @description Items per page (max 100) */
@@ -3810,7 +3832,9 @@ export interface operations {
   player_splits_api_v1_players__player_id__splits__by__get: {
     parameters: {
       query?: {
-        /** @description test, odi or t20i */
+        /** @description Only matches the player played for this team (ID) */
+        team?: number | null;
+        /** @description test, odi, t20i or ipl (IPL is never mixed into international statistics) */
         format?: components["schemas"]["FormatName"] | null;
         /** @description Earliest match start date (YYYY-MM-DD), inclusive */
         from?: string | null;
@@ -3822,6 +3846,8 @@ export interface operations {
         venue?: number | null;
         /** @description Innings of the match (1-4) */
         innings?: number | null;
+        /** @description IPL season (the year it was played, e.g. 2020); only with format=ipl */
+        season?: number | null;
       };
       header?: never;
       path: {
@@ -3883,9 +3909,11 @@ export interface operations {
   player_stats_api_v1_players__player_id__stats_get: {
     parameters: {
       query?: {
-        /** @description Explicitly aggregate all three formats (cannot be used with 'format') */
+        /** @description Only matches the player played for this team (ID) */
+        team?: number | null;
+        /** @description Explicitly aggregate the three international formats (Test, ODI, T20I; never IPL). Cannot be used with 'format'. */
         combined?: boolean;
-        /** @description test, odi or t20i */
+        /** @description test, odi, t20i or ipl (IPL is never mixed into international statistics) */
         format?: components["schemas"]["FormatName"] | null;
         /** @description Earliest match start date (YYYY-MM-DD), inclusive */
         from?: string | null;
@@ -3897,6 +3925,8 @@ export interface operations {
         venue?: number | null;
         /** @description Innings of the match (1-4) */
         innings?: number | null;
+        /** @description IPL season (the year it was played, e.g. 2020); only with format=ipl */
+        season?: number | null;
       };
       header?: never;
       path: {
@@ -3958,6 +3988,8 @@ export interface operations {
     parameters: {
       query?: {
         q?: string | null;
+        /** @description Only teams with matches in this format */
+        format?: components["schemas"]["FormatName"] | null;
         /** @description 1-based page number */
         page?: number;
         /** @description Items per page (max 100) */

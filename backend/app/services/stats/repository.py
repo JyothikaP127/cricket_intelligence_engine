@@ -25,7 +25,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY
 
-from app.ingest.sources import MatchFormat
+from app.ingest.sources import INTERNATIONAL_FORMATS, MatchFormat
 from app.models import (
     Delivery,
     Innings,
@@ -41,7 +41,11 @@ from app.services.stats.models import Appearance, Ball, Fielder, InningsInfo, Wi
 @dataclass(frozen=True)
 class StatsFilter:
     """Which matches a statistic covers. A single format is required unless
-    ``combine_formats`` is set explicitly (then all three formats are aggregated)."""
+    ``combine_formats`` is set explicitly; then the three international formats (Test, ODI,
+    T20I) are aggregated. IPL is only ever included when it is the selected format.
+
+    ``team_id`` keeps only matches in which ``player_id`` played for that team (e.g. one IPL
+    franchise); both must be given together."""
 
     format: MatchFormat | None = None
     date_from: date | None = None  # match start date, inclusive
@@ -50,8 +54,12 @@ class StatsFilter:
     venue_id: int | None = None
     innings_number: int | None = None
     combine_formats: bool = False
+    team_id: int | None = None
+    player_id: str | None = None
 
     def __post_init__(self) -> None:
+        if (self.team_id is None) != (self.player_id is None):
+            raise ValueError("team_id and player_id must be given together")
         if self.format is None and not self.combine_formats:
             raise ValueError("a format is required (or set combine_formats=True explicitly)")
         if self.format is not None and self.combine_formats:
@@ -61,7 +69,9 @@ class StatsFilter:
 
     @property
     def formats(self) -> list[str]:
-        return [str(f) for f in MatchFormat] if self.combine_formats else [str(self.format)]
+        if self.combine_formats:
+            return [str(f) for f in INTERNATIONAL_FORMATS]
+        return [str(self.format)]
 
     def describe(self) -> dict:
         return {
@@ -72,6 +82,7 @@ class StatsFilter:
             "opponent_id": self.opponent_id,
             "venue_id": self.venue_id,
             "innings_number": self.innings_number,
+            "team_id": self.team_id,
         }
 
 
@@ -85,6 +96,14 @@ def _match_conditions(flt: StatsFilter) -> list:
         conditions.append(Match.venue_id == flt.venue_id)
     if flt.opponent_id is not None:
         conditions.append(or_(Match.team1_id == flt.opponent_id, Match.team2_id == flt.opponent_id))
+    if flt.team_id is not None:
+        conditions.append(
+            Match.id.in_(
+                select(MatchPlayer.match_id).where(
+                    MatchPlayer.person_id == flt.player_id, MatchPlayer.team_id == flt.team_id
+                )
+            )
+        )
     return conditions
 
 

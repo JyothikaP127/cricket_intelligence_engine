@@ -109,7 +109,7 @@ class SavedComparison(Base):
     __tablename__ = "saved_comparisons"
     __table_args__ = (
         CheckConstraint("player_a_id <> player_b_id", name="different_players"),
-        CheckConstraint("format IN ('test', 'odi', 't20i')", name="format_valid"),
+        CheckConstraint("format IN ('test', 'odi', 't20i', 'ipl')", name="format_valid"),
         CheckConstraint(
             "date_to IS NULL OR date_from IS NULL OR date_to >= date_from", name="dates_ordered"
         ),

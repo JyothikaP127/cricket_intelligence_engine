@@ -1,13 +1,26 @@
 """Match search, match details (with scorecards), teams, venues and dataset coverage."""
 
+import re
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Query
 
 from app.api.deps import DbConnection
 from app.api.v1.common import api_format, coverage, pagination, scorecard_out, source
-from app.api.v1.params import FormatName, FromDate, Order, PageDep, ToDate, VenueId, check_dates
-from app.ingest.sources import MatchFormat
+from app.api.v1.params import (
+    FIRST_IPL_SEASON,
+    FormatName,
+    FromDate,
+    Order,
+    PageDep,
+    ToDate,
+    VenueId,
+    check_dates,
+    check_season,
+    season_dates,
+)
+from app.core.errors import ApiError
+from app.ingest.sources import INTERNATIONAL_FORMATS
 from app.schemas.stats import (
     CoverageResponse,
     MatchDetailResponse,
@@ -41,7 +54,7 @@ def _list_item(m) -> MatchListItem:
         format=api_format(m.format),
         start_date=m.start_date,
         end_date=m.end_date,
-        season=m.season,
+        season=catalog.season_label(m.format, m.season, m.start_date),
         event_name=m.event_name,
         event_match_number=m.event_match_number,
         teams=[team(m.team1_id), team(m.team2_id)],
@@ -60,24 +73,47 @@ def _list_item(m) -> MatchListItem:
 def list_matches(
     conn: DbConnection,
     page: PageDep,
-    format: Annotated[FormatName | None, Query(description="test, odi or t20i")] = None,
+    format: Annotated[
+        FormatName | None,
+        Query(description="test, odi, t20i or ipl; omitted = the three international formats"),
+    ] = None,
     date_from: FromDate = None,
     date_to: ToDate = None,
     team: Annotated[int | None, Query(ge=1, description="Team ID (either side)")] = None,
     venue_id: VenueId = None,
-    season: Annotated[str | None, Query(max_length=16, description="e.g. 2024 or 2023/24")] = None,
+    season: Annotated[
+        str | None,
+        Query(
+            max_length=16,
+            description="e.g. 2024 or 2023/24 (Cricsheet label); with format=ipl the year the "
+            "season was played, e.g. 2020",
+        ),
+    ] = None,
     order: Order = Order.newest_first,
 ) -> MatchListResponse:
-    """Matches ordered by start date (then ID, so paging is stable)."""
+    """Matches ordered by start date (then ID, so paging is stable). Without `format` only
+    international matches are listed; IPL matches are listed with `format=ipl`."""
     check_dates(date_from, date_to)
-    formats = [format.engine.value] if format else [str(f) for f in MatchFormat]
+    formats = [format.engine.value] if format else [str(f) for f in INTERNATIONAL_FORMATS]
+    raw_season: str | None = season
+    if format is FormatName.ipl and season is not None:
+        if not re.fullmatch(r"\d{4}", season) or int(season) < FIRST_IPL_SEASON:
+            raise ApiError(
+                422,
+                "invalid_season",
+                "With format=ipl, 'season' is the year it was played (e.g. 2020).",
+                [{"loc": ["query", "season"], "msg": "expected a year from 2008"}],
+            )
+        check_season(format, int(season), date_from, date_to)
+        date_from, date_to = season_dates(int(season))
+        raw_season = None  # IPL seasons are matched by year, not by Cricsheet's label
     flt = catalog.MatchFilter(
         formats=formats,
         date_from=date_from,
         date_to=date_to,
         team_id=team,
         venue_id=venue_id,
-        season=season,
+        season=raw_season,
         newest_first=order == Order.newest_first,
     )
     rows, total = catalog.match_rows(conn, flt, limit=page.page_size, offset=page.offset)
@@ -141,8 +177,17 @@ def list_teams(
     conn: DbConnection,
     page: PageDep,
     q: Annotated[str | None, Query(min_length=1, max_length=100)] = None,
+    format: Annotated[
+        FormatName | None, Query(description="Only teams with matches in this format")
+    ] = None,
 ) -> TeamListResponse:
-    items, total = catalog.teams(conn, q, limit=page.page_size, offset=page.offset)
+    items, total = catalog.teams(
+        conn,
+        q,
+        limit=page.page_size,
+        offset=page.offset,
+        fmt=format.engine.value if format else None,
+    )
     return TeamListResponse(
         items=[TeamOut(**{**i, "formats": [api_format(f) for f in i["formats"]]}) for i in items],
         pagination=pagination(page.page, page.page_size, total),

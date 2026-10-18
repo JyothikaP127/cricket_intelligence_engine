@@ -44,7 +44,7 @@ def _add_selection_args(parser: argparse.ArgumentParser) -> None:
         "--formats",
         action="append",
         metavar="LIST",
-        help="comma-separated: test, odi, t20i (default: all three)",
+        help="comma-separated: test, odi, t20i, ipl (default: all four)",
     )
     group = parser.add_mutually_exclusive_group()
     group.add_argument(

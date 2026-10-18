@@ -1,5 +1,6 @@
 """API behaviour that needs no database: validation, error envelopes, helpers."""
 
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -43,12 +44,29 @@ def test_unknown_parameters_are_rejected_before_any_database_work(client) -> Non
 
 
 def test_format_names_and_filter_conversion() -> None:
-    assert [f.engine for f in FormatName] == [MatchFormat.TEST, MatchFormat.ODI, MatchFormat.T20I]
+    assert [f.engine for f in FormatName] == [
+        MatchFormat.TEST,
+        MatchFormat.ODI,
+        MatchFormat.T20I,
+        MatchFormat.IPL,
+    ]
     query = StatsQuery(FormatName.odi, None, None, 3, None, 2)
     flt = query.to_filter()
     assert (flt.format, flt.opponent_id, flt.innings_number) == (MatchFormat.ODI, 3, 2)
     combined = StatsQuery(None, None, None, None, None, None).to_filter(combine_formats=True)
     assert combined.combine_formats and combined.format is None
+    # "All formats" is international only: IPL is never part of a combined total.
+    assert combined.formats == ["TEST", "ODI", "T20I"]
+    season = StatsQuery(FormatName.ipl, None, None, None, None, None, 2020).to_filter()
+    assert (season.format, season.date_from, season.date_to) == (
+        MatchFormat.IPL,
+        date(2020, 1, 1),
+        date(2020, 12, 31),
+    )
+    team = StatsQuery(FormatName.ipl, None, None, None, None, None).to_filter(
+        team_id=7, player_id="ba607b88"
+    )
+    assert (team.team_id, team.player_id) == (7, "ba607b88")
     with pytest.raises(ApiError) as excinfo:
         StatsQuery(None, None, None, None, None, None).to_filter()
     assert excinfo.value.code == "format_required"

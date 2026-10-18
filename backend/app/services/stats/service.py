@@ -11,7 +11,7 @@ from typing import Any
 
 from sqlalchemy import Connection, select
 
-from app.ingest.sources import ATTRIBUTION, MatchFormat
+from app.ingest.sources import ATTRIBUTION, INTERNATIONAL_FORMATS, MatchFormat
 from app.models import Match
 from app.services.stats import repository as repo
 from app.services.stats.aggregate import (
@@ -196,10 +196,11 @@ class StatsService:
         )
 
     def player_stats_by_format(self, player_id: str, **filters: Any) -> dict[str, PlayerStats]:
-        """Separate statistics for each format (never mixed)."""
+        """Separate statistics for each international format (never mixed). IPL is not
+        included: it is only returned when requested explicitly with ``format=IPL``."""
         return {
             str(fmt): self.player_stats(player_id, StatsFilter(format=fmt, **filters))
-            for fmt in MatchFormat
+            for fmt in INTERNATIONAL_FORMATS
         }
 
     def batting_innings(self, player_id: str, flt: StatsFilter) -> list[BattingInnings]:
@@ -223,7 +224,7 @@ class StatsService:
                     flt.describe(),
                     False,
                     "Phase splits are only defined for a single limited-overs "
-                    "format (ODI or T20I).",
+                    "format (ODI, T20I or IPL).",
                 )
             if flt.opponent_id is not None:
                 balls = [
@@ -328,7 +329,7 @@ class StatsService:
         if flt.combine_formats:
             raise ValueError("comparisons require a single format")
         if phase is not None and flt.format == MatchFormat.TEST:
-            raise ValueError("phase comparisons are only defined for ODI and T20I")
+            raise ValueError("phase comparisons are only defined for ODI, T20I and IPL")
         if player_ids[0] == player_ids[1]:
             raise ValueError("choose two different players to compare")
         for pid in player_ids:  # 404 before any statistics work

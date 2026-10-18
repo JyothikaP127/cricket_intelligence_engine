@@ -54,7 +54,7 @@
             "type": "string"
           },
           "format": {
-            "description": "test | odi | t20i, or 'all' for an explicit combined total",
+            "description": "test | odi | t20i | ipl, or 'all' (the three international formats; IPL is never included in 'all')",
             "title": "Format",
             "type": "string"
           },
@@ -101,6 +101,29 @@
               }
             ],
             "title": "Phase"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IPL season (year played), if filtered",
+            "title": "Season"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The player's own team, if filtered"
           },
           "to": {
             "anyOf": [
@@ -594,7 +617,8 @@
             "enum": [
               "test",
               "odi",
-              "t20i"
+              "t20i",
+              "ipl"
             ],
             "title": "Format",
             "type": "string"
@@ -717,7 +741,8 @@
                 "enum": [
                   "test",
                   "odi",
-                  "t20i"
+                  "t20i",
+                  "ipl"
                 ],
                 "type": "string"
               },
@@ -1394,6 +1419,14 @@
             "title": "Matches",
             "type": "integer"
           },
+          "team_refs": {
+            "description": "The same teams with IDs (for the 'team' filter)",
+            "items": {
+              "$ref": "#/components/schemas/TeamRef"
+            },
+            "title": "Team Refs",
+            "type": "array"
+          },
           "teams": {
             "items": {
               "type": "string"
@@ -1461,7 +1494,8 @@
         "enum": [
           "test",
           "odi",
-          "t20i"
+          "t20i",
+          "ipl"
         ],
         "title": "FormatName",
         "type": "string"
@@ -3774,7 +3808,7 @@
     }
   },
   "info": {
-    "description": "\nCricket analytics API for men's international **Test**, **ODI** and **T20I** cricket.\n\nStatistics are calculated from [Cricsheet](https://cricsheet.org) ball-by-ball data\n(ODC-BY 1.0) and cover only matches available there.\n",
+    "description": "\nCricket analytics API for men's international **Test**, **ODI** and **T20I** cricket, and\nthe men's **Indian Premier League** (`format=ipl`). IPL statistics are always kept separate:\n\"all formats\" means the three international formats only.\n\nStatistics are calculated from [Cricsheet](https://cricsheet.org) ball-by-ball data\n(ODC-BY 1.0) and cover only matches available there.\n",
     "title": "Cricket Intelligence API",
     "version": "0.1.0"
   },
@@ -4429,7 +4463,7 @@
             }
           },
           {
-            "description": "ODI/T20I phase applied to both",
+            "description": "ODI/T20I/IPL phase applied to both",
             "in": "query",
             "name": "phase",
             "required": false,
@@ -4442,12 +4476,12 @@
                   "type": "null"
                 }
               ],
-              "description": "ODI/T20I phase applied to both",
+              "description": "ODI/T20I/IPL phase applied to both",
               "title": "Phase"
             }
           },
           {
-            "description": "test, odi or t20i",
+            "description": "test, odi, t20i or ipl (IPL is never mixed into international statistics)",
             "in": "query",
             "name": "format",
             "required": false,
@@ -4460,7 +4494,7 @@
                   "type": "null"
                 }
               ],
-              "description": "test, odi or t20i",
+              "description": "test, odi, t20i or ipl (IPL is never mixed into international statistics)",
               "title": "Format"
             }
           },
@@ -4558,6 +4592,26 @@
               ],
               "description": "Innings of the match (1-4)",
               "title": "Innings"
+            }
+          },
+          {
+            "description": "IPL season (the year it was played, e.g. 2020); only with format=ipl",
+            "in": "query",
+            "name": "season",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2008,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IPL season (the year it was played, e.g. 2020); only with format=ipl",
+              "title": "Season"
             }
           }
         ],
@@ -4683,11 +4737,11 @@
     },
     "/api/v1/matches": {
       "get": {
-        "description": "Matches ordered by start date (then ID, so paging is stable).",
+        "description": "Matches ordered by start date (then ID, so paging is stable). Without `format` only\ninternational matches are listed; IPL matches are listed with `format=ipl`.",
         "operationId": "list_matches_api_v1_matches_get",
         "parameters": [
           {
-            "description": "test, odi or t20i",
+            "description": "test, odi, t20i or ipl; omitted = the three international formats",
             "in": "query",
             "name": "format",
             "required": false,
@@ -4700,7 +4754,7 @@
                   "type": "null"
                 }
               ],
-              "description": "test, odi or t20i",
+              "description": "test, odi, t20i or ipl; omitted = the three international formats",
               "title": "Format"
             }
           },
@@ -4781,7 +4835,7 @@
             }
           },
           {
-            "description": "e.g. 2024 or 2023/24",
+            "description": "e.g. 2024 or 2023/24 (Cricsheet label); with format=ipl the year the season was played, e.g. 2020",
             "in": "query",
             "name": "season",
             "required": false,
@@ -4795,7 +4849,7 @@
                   "type": "null"
                 }
               ],
-              "description": "e.g. 2024 or 2023/24",
+              "description": "e.g. 2024 or 2023/24 (Cricsheet label); with format=ipl the year the season was played, e.g. 2020",
               "title": "Season"
             }
           },
@@ -5004,13 +5058,13 @@
             }
           },
           {
-            "description": "test, odi or t20i",
+            "description": "test, odi, t20i or ipl (IPL is never mixed into international statistics)",
             "in": "query",
             "name": "format",
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/FormatName",
-              "description": "test, odi or t20i"
+              "description": "test, odi, t20i or ipl (IPL is never mixed into international statistics)"
             }
           },
           {
@@ -6217,13 +6271,13 @@
             }
           },
           {
-            "description": "test, odi or t20i",
+            "description": "test, odi, t20i or ipl (IPL is never mixed into international statistics)",
             "in": "query",
             "name": "format",
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/FormatName",
-              "description": "test, odi or t20i"
+              "description": "test, odi, t20i or ipl (IPL is never mixed into international statistics)"
             }
           },
           {
@@ -6377,7 +6431,7 @@
     },
     "/api/v1/players/{player_id}/matches": {
       "get": {
-        "description": "Every match the player was listed in (paged), with their innings in it. Without\n`format` all formats are listed (each item states its format; nothing is aggregated).",
+        "description": "Every match the player was listed in (paged), with their innings in it. Without\n`format` the three international formats are listed (each item states its format;\nnothing is aggregated); IPL matches are listed with `format=ipl`.",
         "operationId": "match_history_api_v1_players__player_id__matches_get",
         "parameters": [
           {
@@ -6396,6 +6450,25 @@
             }
           },
           {
+            "description": "Only matches the player played for this team (ID)",
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only matches the player played for this team (ID)",
+              "title": "Team"
+            }
+          },
+          {
             "in": "query",
             "name": "order",
             "required": false,
@@ -6405,7 +6478,7 @@
             }
           },
           {
-            "description": "test, odi or t20i",
+            "description": "test, odi, t20i or ipl (IPL is never mixed into international statistics)",
             "in": "query",
             "name": "format",
             "required": false,
@@ -6418,7 +6491,7 @@
                   "type": "null"
                 }
               ],
-              "description": "test, odi or t20i",
+              "description": "test, odi, t20i or ipl (IPL is never mixed into international statistics)",
               "title": "Format"
             }
           },
@@ -6516,6 +6589,26 @@
               ],
               "description": "Innings of the match (1-4)",
               "title": "Innings"
+            }
+          },
+          {
+            "description": "IPL season (the year it was played, e.g. 2020); only with format=ipl",
+            "in": "query",
+            "name": "season",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2008,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IPL season (the year it was played, e.g. 2020); only with format=ipl",
+              "title": "Season"
             }
           },
           {
@@ -6748,7 +6841,7 @@
     },
     "/api/v1/players/{player_id}/splits/{by}": {
       "get": {
-        "description": "Batting and bowling grouped by `opponent`, `venue`, `innings`, `year` or `phase` for\none format. Phases: ODI 1-10/11-40/41-50, T20I 1-6/7-15/16-20 (over numbers); not\navailable for Tests (`available: false`).",
+        "description": "Batting and bowling grouped by `opponent`, `venue`, `innings`, `year` or `phase` for\none format. Phases: ODI 1-10/11-40/41-50, T20I and IPL 1-6/7-15/16-20 (over numbers); not\navailable for Tests (`available: false`).",
         "operationId": "player_splits_api_v1_players__player_id__splits__by__get",
         "parameters": [
           {
@@ -6775,7 +6868,26 @@
             }
           },
           {
-            "description": "test, odi or t20i",
+            "description": "Only matches the player played for this team (ID)",
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only matches the player played for this team (ID)",
+              "title": "Team"
+            }
+          },
+          {
+            "description": "test, odi, t20i or ipl (IPL is never mixed into international statistics)",
             "in": "query",
             "name": "format",
             "required": false,
@@ -6788,7 +6900,7 @@
                   "type": "null"
                 }
               ],
-              "description": "test, odi or t20i",
+              "description": "test, odi, t20i or ipl (IPL is never mixed into international statistics)",
               "title": "Format"
             }
           },
@@ -6886,6 +6998,26 @@
               ],
               "description": "Innings of the match (1-4)",
               "title": "Innings"
+            }
+          },
+          {
+            "description": "IPL season (the year it was played, e.g. 2020); only with format=ipl",
+            "in": "query",
+            "name": "season",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2008,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IPL season (the year it was played, e.g. 2020); only with format=ipl",
+              "title": "Season"
             }
           }
         ],
@@ -6949,7 +7081,7 @@
     },
     "/api/v1/players/{player_id}/stats": {
       "get": {
-        "description": "Batting, bowling and fielding. With `format`, one result; without it, one result **per\nformat** (formats are never mixed); `combined=true` returns one explicit all-format total.\n`opponent` gives the head-to-head record against that team (team results are separate).",
+        "description": "Batting, bowling and fielding. With `format`, one result; without it, one result per\n**international** format (Test, ODI, T20I; formats are never mixed). IPL statistics are\nreturned only with `format=ipl`. `combined=true` returns one explicit international total\n(IPL excluded). `opponent` gives the head-to-head record against that team; `team` keeps\nonly matches the player played for that team (e.g. one IPL franchise).",
         "operationId": "player_stats_api_v1_players__player_id__stats_get",
         "parameters": [
           {
@@ -6968,19 +7100,38 @@
             }
           },
           {
-            "description": "Explicitly aggregate all three formats (cannot be used with 'format')",
+            "description": "Only matches the player played for this team (ID)",
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only matches the player played for this team (ID)",
+              "title": "Team"
+            }
+          },
+          {
+            "description": "Explicitly aggregate the three international formats (Test, ODI, T20I; never IPL). Cannot be used with 'format'.",
             "in": "query",
             "name": "combined",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Explicitly aggregate all three formats (cannot be used with 'format')",
+              "description": "Explicitly aggregate the three international formats (Test, ODI, T20I; never IPL). Cannot be used with 'format'.",
               "title": "Combined",
               "type": "boolean"
             }
           },
           {
-            "description": "test, odi or t20i",
+            "description": "test, odi, t20i or ipl (IPL is never mixed into international statistics)",
             "in": "query",
             "name": "format",
             "required": false,
@@ -6993,7 +7144,7 @@
                   "type": "null"
                 }
               ],
-              "description": "test, odi or t20i",
+              "description": "test, odi, t20i or ipl (IPL is never mixed into international statistics)",
               "title": "Format"
             }
           },
@@ -7091,6 +7242,26 @@
               ],
               "description": "Innings of the match (1-4)",
               "title": "Innings"
+            }
+          },
+          {
+            "description": "IPL season (the year it was played, e.g. 2020); only with format=ipl",
+            "in": "query",
+            "name": "season",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2008,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IPL season (the year it was played, e.g. 2020); only with format=ipl",
+              "title": "Season"
             }
           }
         ],
@@ -7172,6 +7343,24 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "description": "Only teams with matches in this format",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FormatName"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only teams with matches in this format",
+              "title": "Format"
             }
           },
           {

@@ -27,7 +27,18 @@ import {
 } from "../components/ui";
 import { dateRangeError, isFormat, isPhase, keyOf, positiveInt, validDate } from "../lib/filters";
 import PlayerAvatar, { PhotoCredit } from "../components/PlayerAvatar";
-import { dateRange, figures, formatLabel, highestScore, int, num, text } from "../lib/format";
+import {
+  FIRST_IPL_SEASON,
+  dateRange,
+  figures,
+  formatLabel,
+  highestScore,
+  int,
+  iplSeasons,
+  num,
+  seasonRange,
+  text,
+} from "../lib/format";
 import { useApi } from "../lib/useApi";
 
 const PLAYER_ID = /^[0-9a-f]{8}$/;
@@ -42,10 +53,14 @@ export function readShared(params: URLSearchParams): SharedFilters {
   const format = params.get("format");
   const fmt: ApiFormat = isFormat(format) ? format : "odi";
   const phase = params.get("phase");
+  const seasonParam = positiveInt(params.get("season"), 2100);
+  const season =
+    fmt === "ipl" && seasonParam && seasonParam >= FIRST_IPL_SEASON ? seasonParam : undefined;
   return {
     format: fmt,
-    from: validDate(params.get("from")),
-    to: validDate(params.get("to")),
+    season,
+    from: season ? undefined : validDate(params.get("from")),
+    to: season ? undefined : validDate(params.get("to")),
     opponent: positiveInt(params.get("opponent")),
     venue: positiveInt(params.get("venue")),
     innings: positiveInt(params.get("innings"), fmt === "test" ? 4 : 2),
@@ -162,6 +177,7 @@ function MetricTable({
 function EffectiveFilters({ filters }: { filters: ComparisonResponse["filters"] }) {
   const items = [
     ["Format", formatLabel(filters.format)],
+    ...(filters.season ? [["Season", String(filters.season)]] : []),
     [
       "Dates",
       filters.from || filters.to
@@ -233,6 +249,12 @@ export default function ComparePage() {
     (signal) => api.compare(urlA!, urlB!, submitted, signal),
   );
   const echoed = result.data?.filters;
+  const coverage = useApi(draft.format === "ipl" ? keyOf("coverage") : null, (signal) =>
+    api.coverage(signal),
+  );
+  const seasons = iplSeasons(
+    coverage.data?.coverage.dataset.find((d) => d.format === "ipl")?.last_match_date,
+  );
   const opponent =
     pickOpponent !== undefined
       ? pickOpponent
@@ -270,6 +292,7 @@ export default function ComparePage() {
     setDraft((d) => ({
       ...d,
       format,
+      season: format === "ipl" ? d.season : undefined,
       phase: format === "test" ? undefined : d.phase,
       innings: d.innings && format !== "test" && d.innings > 2 ? undefined : d.innings,
     }));
@@ -315,14 +338,43 @@ export default function ComparePage() {
             value={draft.format}
             onChange={(v) => setFormat(v as ApiFormat)}
           />
-          <DateRangeFields
-            idPrefix="compare-date"
-            from={draft.from}
-            to={draft.to}
-            error={dateRangeError(draft.from, draft.to)}
-            bounds={coverageBounds(result.data?.coverage, draft.format)}
-            onChange={(r) => setDraft((d) => ({ ...d, ...r }))}
-          />
+          {draft.format === "ipl" && (
+            <div>
+              <label htmlFor="compare-season" className={labelClass}>
+                IPL season
+              </label>
+              <select
+                id="compare-season"
+                className={inputClass}
+                value={draft.season ?? ""}
+                onChange={(e) =>
+                  setDraft((d) => ({
+                    ...d,
+                    season: e.target.value ? Number(e.target.value) : undefined,
+                    from: undefined,
+                    to: undefined,
+                  }))
+                }
+              >
+                <option value="">All seasons</option>
+                {seasons.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {!draft.season && (
+            <DateRangeFields
+              idPrefix="compare-date"
+              from={draft.from}
+              to={draft.to}
+              error={dateRangeError(draft.from, draft.to)}
+              bounds={coverageBounds(result.data?.coverage, draft.format)}
+              onChange={(r) => setDraft((d) => ({ ...d, ...r }))}
+            />
+          )}
           <div>
             <label htmlFor="compare-innings" className={labelClass}>
               Innings
@@ -371,9 +423,9 @@ export default function ComparePage() {
             <p id="compare-phase-hint" className="mt-1 text-xs text-slate-600">
               {draft.format === "test"
                 ? "Not available for Tests."
-                : draft.format === "t20i"
-                  ? "Overs 1–6 / 7–15 / 16–20."
-                  : "Overs 1–10 / 11–40 / 41–50."}
+                : draft.format === "odi"
+                  ? "Overs 1–10 / 11–40 / 41–50."
+                  : "Overs 1–6 / 7–15 / 16–20."}
             </p>
           </div>
           <EntityPicker
@@ -424,8 +476,10 @@ export default function ComparePage() {
                 player_a: urlA!,
                 player_b: urlB!,
                 format: submitted.format,
-                from: submitted.from ?? null,
-                to: submitted.to ?? null,
+                from: submitted.season
+                  ? seasonRange(submitted.season).from
+                  : (submitted.from ?? null),
+                to: submitted.season ? seasonRange(submitted.season).to : (submitted.to ?? null),
                 opponent: submitted.opponent ?? null,
                 venue: submitted.venue ?? null,
                 innings: submitted.innings ?? null,

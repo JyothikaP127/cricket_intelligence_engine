@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { dateRangeError, positiveInt, readStatsFilters, validDate, withParams } from "./filters";
 import {
+  INTERNATIONAL_FORMATS,
   UNAVAILABLE,
   date,
   dismissalText,
@@ -9,7 +10,9 @@ import {
   formatLabel,
   highestScore,
   int,
+  iplSeasons,
   num,
+  seasonRange,
   percent,
 } from "./format";
 
@@ -36,7 +39,8 @@ describe("formatting", () => {
     expect(highestScore(166, true)).toBe("166*");
     expect(num(64.583, 2)).toBe("64.58");
     expect(formatLabel("t20i")).toBe("T20I");
-    expect(formatLabel("all")).toBe("All formats (combined)");
+    expect(formatLabel("ipl")).toBe("IPL");
+    expect(formatLabel("all")).toBe("All international formats (combined)");
     expect(date("2024-01-03")).toBe("3 Jan 2024");
   });
 
@@ -106,5 +110,12 @@ describe("filter validation", () => {
       from: "2024-01-01",
     });
     expect(next.toString()).toBe("q=a&from=2024-01-01");
+  });
+
+  it("lists IPL seasons from 2008 and turns a season into its calendar year", () => {
+    expect(iplSeasons("2026-05-31")).toEqual(Array.from({ length: 19 }, (_, i) => 2026 - i));
+    expect(iplSeasons(null)).toEqual([]);
+    expect(seasonRange(2020)).toEqual({ from: "2020-01-01", to: "2020-12-31" });
+    expect(INTERNATIONAL_FORMATS).not.toContain("ipl");
   });
 });

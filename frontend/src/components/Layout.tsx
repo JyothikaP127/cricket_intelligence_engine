@@ -156,7 +156,7 @@ export default function Layout() {
         />
         <div className="mx-auto grid max-w-6xl gap-3 px-4 py-6 text-sm sm:grid-cols-2">
           <p>
-            Ball-by-ball data from{" "}
+            International and IPL ball-by-ball data from{" "}
             <a
               className="font-semibold text-sun-200 underline underline-offset-2 hover:text-white"
               href="https://cricsheet.org"

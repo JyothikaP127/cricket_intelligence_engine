@@ -85,10 +85,15 @@ class Pagination(ApiModel):
 class AppliedFilters(ApiModel):
     """The filters actually applied (echoed back so results are never ambiguous)."""
 
-    format: str = Field(description="test | odi | t20i, or 'all' for an explicit combined total")
+    format: str = Field(
+        description="test | odi | t20i | ipl, or 'all' (the three international formats; "
+        "IPL is never included in 'all')"
+    )
     combined: bool = False
     date_from: date | None = Field(None, alias="from", serialization_alias="from")
     date_to: date | None = Field(None, alias="to", serialization_alias="to")
+    season: int | None = Field(None, description="IPL season (year played), if filtered")
+    team: TeamRef | None = Field(None, description="The player's own team, if filtered")
     opponent: TeamRef | None = None
     venue: VenueRef | None = None
     innings: int | None = None
@@ -220,6 +225,9 @@ class FormatAppearanceOut(ApiModel):
     first_match_date: date
     last_match_date: date
     teams: list[str]
+    team_refs: list[TeamRef] = Field(
+        default_factory=list, description="The same teams with IDs (for the 'team' filter)"
+    )
 
 
 class PlayerProfileResponse(ApiModel):

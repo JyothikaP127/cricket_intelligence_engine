@@ -39,6 +39,7 @@ KNOWN_KINDS = NOT_OUT_KINDS | BOWLER_CREDITED_KINDS | NOT_CREDITED_DISMISSALS
 # not the powerplays actually recorded for a match. Tests have no phase split.
 PHASES: dict[MatchFormat, tuple[tuple[str, int, int], ...]] = {
     MatchFormat.T20I: (("powerplay", 1, 6), ("middle", 7, 15), ("death", 16, 20)),
+    MatchFormat.IPL: (("powerplay", 1, 6), ("middle", 7, 15), ("death", 16, 20)),
     MatchFormat.ODI: (("powerplay", 1, 10), ("middle", 11, 40), ("death", 41, 50)),
 }
 PHASE_NAMES = ("powerplay", "middle", "death")

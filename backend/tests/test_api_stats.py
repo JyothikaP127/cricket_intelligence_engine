@@ -21,6 +21,8 @@ from tests.ingest_support import EXTRA_FIXTURE_IDS, FIXTURE_IDS, build_raw_dir, 
 pytestmark = pytest.mark.db
 
 ALL_IDS = [m for ids in (*FIXTURE_IDS.values(), *EXTRA_FIXTURE_IDS.values()) for m in ids]
+IPL_IDS = FIXTURE_IDS["ipl_male_json"]
+INTERNATIONAL_IDS = [m for m in ALL_IDS if m not in IPL_IDS]
 KOHLI = "ba607b88"
 
 
@@ -91,7 +93,8 @@ def test_player_search(client: TestClient, q: str, matched_on: str, quality: str
     top = body["items"][0]
     assert top["id"] == KOHLI and top["unique_name"] == "V Kohli"
     assert (top["matched_on"], top["match_quality"]) == (matched_on, quality)
-    assert top["formats"] == ["test"] and top["matches"] == 1
+    # Kohli: one Test and two IPL matches in the fixtures (formats in fixed order).
+    assert top["formats"] == ["test", "ipl"] and top["matches"] == 3
     assert body["source"]["name"] == "Cricsheet"
 
 
@@ -137,18 +140,23 @@ def test_player_profile(client: TestClient) -> None:
     body = ok(client.get(f"/api/v1/players/{KOHLI}"))
     assert body["unique_name"] == "V Kohli" and "Virat Kohli" in body["aliases"]
     assert body["identifiers"]["cricinfo"] == "253802"
-    assert body["formats"] == [
-        {
-            "format": "test",
-            "matches": 1,
-            "first_match_date": "2024-01-03",
-            "last_match_date": "2024-01-03",
-            "teams": ["India"],
-        }
-    ]
+    test, ipl = body["formats"]
+    assert test == {
+        "format": "test",
+        "matches": 1,
+        "first_match_date": "2024-01-03",
+        "last_match_date": "2024-01-03",
+        "teams": ["India"],
+        "team_refs": [{"id": test["team_refs"][0]["id"], "name": "India"}],
+    }
+    assert (ipl["format"], ipl["matches"], ipl["teams"]) == (
+        "ipl",
+        2,
+        ["Royal Challengers Bangalore"],
+    )
     notes = " ".join(body["coverage"]["notes"])
     assert "not complete career records" in notes and "Afghanistan" in notes
-    assert {d["format"] for d in body["coverage"]["dataset"]} == {"test", "odi", "t20i"}
+    assert {d["format"] for d in body["coverage"]["dataset"]} == {"test", "odi", "t20i", "ipl"}
 
 
 def test_unknown_and_invalid_ids(client: TestClient) -> None:
@@ -497,6 +505,7 @@ def test_compare_openapi_documents_shared_filters(client: TestClient) -> None:
         "venue",
         "innings",
         "phase",
+        "season",
     }
     assert "shared set of filters" in op["description"]
     assert {
@@ -541,8 +550,10 @@ def test_batter_v_bowler(client: TestClient, engine: Engine) -> None:
 
 
 def test_match_search_filters_and_stable_paging(client: TestClient, engine: Engine) -> None:
+    # Without a format, only international matches are listed (IPL is a separate filter).
     every = ok(client.get("/api/v1/matches", params={"page_size": 100}))
-    assert every["pagination"]["total"] == len(ALL_IDS)
+    assert every["pagination"]["total"] == len(INTERNATIONAL_IDS)
+    assert "ipl" not in {m["format"] for m in every["items"]}
     dates = [m["start_date"] for m in every["items"]]
     assert dates == sorted(dates, reverse=True)
     pages = [
@@ -550,7 +561,7 @@ def test_match_search_filters_and_stable_paging(client: TestClient, engine: Engi
         for p in range(1, 6)
     ]
     ids = [m["id"] for page in pages for m in page]
-    assert len(ids) == len(set(ids)) == len(ALL_IDS)
+    assert len(ids) == len(set(ids)) == len(INTERNATIONAL_IDS)
     t20 = ok(client.get("/api/v1/matches", params={"format": "t20i", "page_size": 100}))
     assert {m["format"] for m in t20["items"]} == {"t20i"}
     india = team_id(engine, "India")
@@ -597,7 +608,16 @@ def test_match_detail_matches_phase4_scorecards(client: TestClient, engine: Engi
 
 def test_teams_venues_and_coverage(client: TestClient) -> None:
     teams = ok(client.get("/api/v1/teams", params={"q": "india"}))
-    assert [t["name"] for t in teams["items"]] == ["India"]
+    assert [t["name"] for t in teams["items"]] == ["India", "Mumbai Indians"]
+    ipl_teams = ok(client.get("/api/v1/teams", params={"format": "ipl", "page_size": 100}))
+    assert {t["name"] for t in ipl_teams["items"]} == {
+        "Chennai Super Kings",
+        "Gujarat Titans",
+        "Kolkata Knight Riders",
+        "Mumbai Indians",
+        "Royal Challengers Bangalore",
+    }
+    assert all(t["formats"] == ["ipl"] for t in ipl_teams["items"])
     venues = ok(client.get("/api/v1/venues", params={"q": "delhi"}))
     assert venues["items"] and venues["pagination"]["total"] >= 1
     cov = ok(client.get("/api/v1/coverage"))
@@ -652,3 +672,119 @@ def test_attribution_is_in_every_statistics_response(client: TestClient) -> None
     ):
         assert "Cricsheet" in ok(client.get(url))["source"]["attribution"]
     assert compare_module.COMPARE_DESCRIPTION
+
+
+# --- IPL -----------------------------------------------------------------------------------------
+
+
+def test_ipl_never_enters_international_statistics(client: TestClient) -> None:
+    """Kohli has one Test and two IPL matches in the fixtures."""
+    per_format = ok(client.get(f"/api/v1/players/{KOHLI}/stats"))
+    assert [r["format"] for r in per_format["results"]] == ["test", "odi", "t20i"]
+    assert [r["sample"]["matches"] for r in per_format["results"]] == [1, 0, 0]
+    combined = ok(client.get(f"/api/v1/players/{KOHLI}/stats", params={"combined": "true"}))
+    assert combined["results"][0]["sample"]["matches"] == 1  # the Test only
+    history = ok(client.get(f"/api/v1/players/{KOHLI}/matches"))
+    assert [m["format"] for m in history["items"]] == ["test"]
+
+    ipl = ok(client.get(f"/api/v1/players/{KOHLI}/stats", params={"format": "ipl"}))
+    (result,) = ipl["results"]
+    assert result["format"] == "ipl" and result["sample"]["matches"] == 2
+    ipl_history = ok(client.get(f"/api/v1/players/{KOHLI}/matches", params={"format": "ipl"}))
+    assert [m["format"] for m in ipl_history["items"]] == ["ipl", "ipl"]
+
+
+def test_ipl_season_filter_uses_the_year_played(client: TestClient) -> None:
+    # Cricsheet labels the 2020 season "2020/21"; the API names it by the year it was played.
+    body = ok(
+        client.get(f"/api/v1/players/{KOHLI}/stats", params={"format": "ipl", "season": 2020})
+    )
+    assert body["results"][0]["sample"]["matches"] == 1
+    assert body["filters"]["season"] == 2020
+    assert (body["filters"]["from"], body["filters"]["to"]) == ("2020-01-01", "2020-12-31")
+    matches = ok(client.get("/api/v1/matches", params={"format": "ipl", "season": "2020"}))
+    assert [(m["id"], m["season"]) for m in matches["items"]] == [("1216547", "2020")]
+    first = ok(client.get("/api/v1/matches", params={"format": "ipl", "season": "2008"}))
+    assert [(m["id"], m["season"]) for m in first["items"]] == [("335982", "2008")]
+
+    error(
+        client.get(f"/api/v1/players/{KOHLI}/stats", params={"format": "t20i", "season": 2020}),
+        422,
+        "season_requires_ipl",
+    )
+    error(
+        client.get(
+            f"/api/v1/players/{KOHLI}/stats",
+            params={"format": "ipl", "season": 2020, "from": "2020-01-01"},
+        ),
+        422,
+        "invalid_filter",
+    )
+    error(
+        client.get("/api/v1/matches", params={"format": "ipl", "season": "2020/21"}),
+        422,
+        "invalid_season",
+    )
+    error(
+        client.get(f"/api/v1/players/{KOHLI}/stats", params={"format": "ipl", "season": 2007}),
+        422,
+        "validation_error",
+    )
+
+
+def test_ipl_team_filter_keeps_only_matches_for_that_franchise(
+    client: TestClient, engine: Engine
+) -> None:
+    rcb = team_id(engine, "Royal Challengers Bangalore")
+    mi = team_id(engine, "Mumbai Indians")
+    for_rcb = ok(
+        client.get(f"/api/v1/players/{KOHLI}/stats", params={"format": "ipl", "team": rcb})
+    )
+    assert for_rcb["results"][0]["sample"]["matches"] == 2
+    assert for_rcb["filters"]["team"] == {"id": rcb, "name": "Royal Challengers Bangalore"}
+    # Kohli played against Mumbai Indians, never for them.
+    for_mi = ok(client.get(f"/api/v1/players/{KOHLI}/stats", params={"format": "ipl", "team": mi}))
+    assert for_mi["results"][0]["sample"]["matches"] == 0
+    against_mi = ok(
+        client.get(f"/api/v1/players/{KOHLI}/stats", params={"format": "ipl", "opponent": mi})
+    )
+    assert against_mi["results"][0]["sample"]["matches"] == 1
+    error(
+        client.get(f"/api/v1/players/{KOHLI}/stats", params={"team": rcb}), 422, "format_required"
+    )
+    error(
+        client.get(f"/api/v1/players/{KOHLI}/stats", params={"format": "ipl", "team": 999999}),
+        422,
+        "unknown_team",
+    )
+    by_team = ok(client.get("/api/v1/matches", params={"format": "ipl", "team": mi}))
+    assert [m["id"] for m in by_team["items"]] == ["1216547"]
+
+
+def test_ipl_comparison_scorecard_and_phase_splits(client: TestClient) -> None:
+    rohit = person("1216547", "RG Sharma")
+    body = ok(
+        client.get(
+            "/api/v1/compare",
+            params={"player_a": KOHLI, "player_b": rohit, "format": "ipl", "season": 2020},
+        )
+    )
+    assert body["filters"]["format"] == "ipl" and body["filters"]["season"] == 2020
+    assert [s["sample"]["matches"] for s in body["players"]] == [1, 1]
+    phase = ok(
+        client.get(
+            "/api/v1/compare",
+            params={"player_a": KOHLI, "player_b": rohit, "format": "ipl", "phase": "death"},
+        )
+    )
+    assert phase["filters"]["phase"] == "death"
+    splits = ok(client.get(f"/api/v1/players/{KOHLI}/splits/phase", params={"format": "ipl"}))
+    assert splits["available"] and {r["label"] for r in splits["rows"]} <= {
+        "powerplay",
+        "middle",
+        "death",
+    }
+    tie = ok(client.get("/api/v1/matches/1216547"))
+    assert tie["format"] == "ipl" and tie["season"] == "2020"
+    assert tie["result"] == "Match tied (Royal Challengers Bangalore won the super over)"
+    assert [c["is_super_over"] for c in tie["innings"]] == [False, False, True, True]

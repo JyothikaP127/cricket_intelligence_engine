@@ -4,6 +4,7 @@ import type {
   ApiFormat,
   MatchPerformance,
   PlayerProfileResponse,
+  PlayerTeamFilter,
   SplitBy,
   StatsFilters,
 } from "../api/endpoints";
@@ -41,7 +42,17 @@ import {
   validDate,
   withParams,
 } from "../lib/filters";
-import { date, dateRange, formatLabel, num, text } from "../lib/format";
+import {
+  FIRST_IPL_SEASON,
+  INTERNATIONAL_FORMATS,
+  date,
+  dateRange,
+  formatLabel,
+  iplSeasons,
+  num,
+  seasonRange,
+  text,
+} from "../lib/format";
 import { useApi } from "../lib/useApi";
 
 const TABS = [
@@ -53,12 +64,14 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
+type PlayerFilters = StatsFilters & PlayerTeamFilter;
+
 const SPLITS: { id: SplitBy; label: string }[] = [
   { id: "opponent", label: "Opponent" },
   { id: "venue", label: "Venue" },
   { id: "innings", label: "Innings" },
   { id: "year", label: "Year" },
-  { id: "phase", label: "Phase (ODI/T20I)" },
+  { id: "phase", label: "Phase (ODI/T20I/IPL)" },
 ];
 
 function battingText(p: MatchPerformance): string {
@@ -204,13 +217,20 @@ export default function PlayerPage() {
     (profile.data?.formats[0]?.format as ApiFormat | undefined) ?? "test";
   const combined = formatParam === "combined";
   const format: ApiFormat = isFormat(formatParam) ? formatParam : defaultFormat;
-  const from = validDate(params.get("from"));
-  const to = validDate(params.get("to"));
+  const ipl = !combined && format === "ipl";
+  const seasonParam = positiveInt(params.get("season"), 2100);
+  const season = ipl && seasonParam && seasonParam >= FIRST_IPL_SEASON ? seasonParam : undefined;
+  const from = season ? undefined : validDate(params.get("from"));
+  const to = season ? undefined : validDate(params.get("to"));
+  const teamParam = positiveInt(params.get("team"));
   const tabParam = params.get("tab");
   const tab: TabId = TABS.some((t) => t.id === tabParam) ? (tabParam as TabId) : "summary";
   const rangeError = dateRangeError(from, to);
   const ready = profile.status === "success" && !rangeError;
-  const filters: StatsFilters = { format, from, to };
+  const formatTeams = profile.data?.formats.find((f) => f.format === format)?.team_refs ?? [];
+  const team =
+    !combined && teamParam && formatTeams.some((t) => t.id === teamParam) ? teamParam : undefined;
+  const filters: PlayerFilters = { format, from, to, season, team };
   const update = (changes: Record<string, string | number | undefined>) =>
     setParams(withParams(params, changes), { replace: true });
 
@@ -228,6 +248,11 @@ export default function PlayerPage() {
   if (!profile.data) return <Loading label="Loading player" rows={6} />;
   const p = profile.data;
   const coverageRow = combined ? undefined : p.coverage.dataset.find((d) => d.format === format);
+  const international = p.formats
+    .map((f) => f.format as ApiFormat)
+    .filter((f) => INTERNATIONAL_FORMATS.includes(f));
+  const playedIpl = p.formats.some((f) => f.format === "ipl");
+  const seasons = ipl ? iplSeasons(coverageRow?.last_match_date) : [];
 
   return (
     <div className="space-y-6">
@@ -246,8 +271,13 @@ export default function PlayerPage() {
           <>
             {p.formats.length > 0 && (
               <p>
-                Men&apos;s international cricket ·{" "}
-                {p.formats.map((f) => formatLabel(f.format)).join(", ")}
+                {[
+                  international.length > 0 &&
+                    `Men's international cricket · ${international.map(formatLabel).join(", ")}`,
+                  playedIpl && "Indian Premier League",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
             )}
             {p.photo && <PhotoCredit photo={p.photo} className="mt-1" />}
@@ -265,16 +295,69 @@ export default function PlayerPage() {
         <FormatSelect
           value={combined ? "combined" : format}
           allowCombined
-          onChange={(v) => update({ format: v === "any" ? undefined : v })}
+          onChange={(v) =>
+            update({ format: v === "any" ? undefined : v, season: undefined, team: undefined })
+          }
         />
-        <DateRangeFields
-          from={from}
-          to={to}
-          error={rangeError}
-          bounds={coverageBounds(p.coverage, combined ? undefined : format)}
-          onChange={(r) => update({ from: r.from, to: r.to })}
-        />
+        {ipl && (
+          <div>
+            <label htmlFor="season" className={labelClass}>
+              IPL season
+            </label>
+            <select
+              id="season"
+              className={inputClass}
+              value={season ?? ""}
+              onChange={(e) =>
+                update({ season: e.target.value || undefined, from: undefined, to: undefined })
+              }
+            >
+              <option value="">All seasons</option>
+              {seasons.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {ipl && formatTeams.length > 0 && (
+          <div>
+            <label htmlFor="team" className={labelClass}>
+              Playing for
+            </label>
+            <select
+              id="team"
+              className={inputClass}
+              value={team ?? ""}
+              onChange={(e) => update({ team: e.target.value || undefined })}
+            >
+              <option value="">All teams</option>
+              {formatTeams.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {!season && (
+          <DateRangeFields
+            from={from}
+            to={to}
+            error={rangeError}
+            bounds={coverageBounds(p.coverage, combined ? undefined : format)}
+            onChange={(r) => update({ from: r.from, to: r.to })}
+          />
+        )}
       </section>
+      {ipl && (
+        <Notice>
+          IPL statistics are kept separate from international cricket and never included in
+          &quot;all formats&quot;. Seasons are named by the year they were played; franchise names
+          are shown as recorded (renamed franchises are listed separately).
+        </Notice>
+      )}
 
       <Notice tone="warning">
         Based only on imported Cricsheet matches
@@ -361,7 +444,7 @@ function SummaryTab({
   combined,
 }: {
   playerId: string;
-  filters: StatsFilters;
+  filters: PlayerFilters;
   combined: boolean;
 }) {
   const request = combined ? { from: filters.from, to: filters.to, combined: true } : filters;
@@ -375,7 +458,7 @@ function SummaryTab({
   if (result.sample.matches === 0) {
     return (
       <EmptyState title={`No ${formatLabel(result.format)} matches in this selection`}>
-        Try another format or a wider date range. Nothing is shown rather than zeros.
+        Try another format, season, team or a wider date range. Nothing is shown rather than zeros.
       </EmptyState>
     );
   }
@@ -402,11 +485,12 @@ function SummaryTab({
   );
 }
 
-function FormTab({ playerId, filters }: { playerId: string; filters: StatsFilters }) {
+function FormTab({ playerId, filters }: { playerId: string; filters: PlayerFilters }) {
+  const range = filters.season ? seasonRange(filters.season) : filters;
   const req = {
     format: filters.format as ApiFormat,
-    from: filters.from,
-    to: filters.to,
+    from: range.from,
+    to: range.to,
     limit: 10,
   };
   const form = useApi(keyOf("form", playerId, req), (signal) =>
@@ -419,6 +503,7 @@ function FormTab({ playerId, filters }: { playerId: string; filters: StatsFilter
     <div className="space-y-4">
       <p className="text-sm text-slate-600">
         Last {form.data.items.length} {formatLabel(filters.format)} matches, oldest first.
+        {filters.team ? " Recent form covers every team the player played for." : ""}
       </p>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -448,7 +533,7 @@ function HistoryTab({
   setParams,
 }: {
   playerId: string;
-  filters: StatsFilters;
+  filters: PlayerFilters;
   params: URLSearchParams;
   setParams: (p: URLSearchParams) => void;
 }) {
@@ -514,7 +599,7 @@ function SplitsTab({
   update,
 }: {
   playerId: string;
-  filters: StatsFilters;
+  filters: PlayerFilters;
   params: URLSearchParams;
   update: (changes: Record<string, string | number | undefined>) => void;
 }) {
@@ -547,9 +632,9 @@ function SplitsTab({
         </select>
         {by === "phase" && (
           <p className="mt-1 text-xs text-slate-600">
-            {filters.format === "t20i"
-              ? "T20I: overs 1–6, 7–15, 16–20."
-              : "ODI: overs 1–10, 11–40, 41–50."}
+            {filters.format === "odi"
+              ? "ODI: overs 1–10, 11–40, 41–50."
+              : `${formatLabel(filters.format)}: overs 1–6, 7–15, 16–20.`}
           </p>
         )}
       </div>

@@ -28,7 +28,7 @@ def selection(formats=ALL, date_from=None, date_to=None) -> Selection:
 
 def test_all_fixtures_are_selected_without_date_bounds(tmp_path) -> None:
     stats = run_validate(build_raw_dir(tmp_path), selection())
-    assert dict(stats.selected) == {"TEST": 2, "ODI": 2, "T20I": 11}
+    assert dict(stats.selected) == {"TEST": 2, "ODI": 2, "T20I": 11, "IPL": 3}
     assert sum(stats.rejected.values()) == 0
     assert stats.withheld_by_archive == {
         "tests_male_json.zip": 14,
@@ -40,8 +40,8 @@ def test_all_fixtures_are_selected_without_date_bounds(tmp_path) -> None:
 
 def test_default_style_date_range_selects_2023_onwards(tmp_path) -> None:
     stats = run_validate(build_raw_dir(tmp_path), selection(date_from=date(2023, 1, 1)))
-    assert dict(stats.selected) == {"TEST": 1, "ODI": 1, "T20I": 6}
-    assert dict(stats.skipped_out_of_range) == {"TEST": 1, "ODI": 1, "T20I": 5}
+    assert dict(stats.selected) == {"TEST": 1, "ODI": 1, "T20I": 6, "IPL": 1}
+    assert dict(stats.skipped_out_of_range) == {"TEST": 1, "ODI": 1, "T20I": 5, "IPL": 2}
     assert all(year >= "2023" for v in stats.by_format_year.values() for year in v)
     assert stats.coverage["T20I"] == ["2023-10-14", "2026-05-24"]
 
@@ -57,7 +57,7 @@ def test_upper_date_bound_and_format_filter(tmp_path) -> None:
 def test_dates_are_rechecked_when_readme_index_is_absent(tmp_path) -> None:
     raw = build_raw_dir(tmp_path, include_readme=False)
     stats = run_validate(raw, selection(date_from=date(2023, 1, 1)))
-    assert dict(stats.selected) == {"TEST": 1, "ODI": 1, "T20I": 6}
+    assert dict(stats.selected) == {"TEST": 1, "ODI": 1, "T20I": 6, "IPL": 1}
 
 
 def test_only_men_international_t20_is_imported_from_t20_archive(tmp_path) -> None:
@@ -119,7 +119,7 @@ def test_report_is_written_as_json_and_markdown(tmp_path) -> None:
     report = build_report(stats.as_dict(), issues_sample=[vars(i) for i in stats.issues])
     json_path, md_path = write_report(report, tmp_path / "processed", "validate_test")
     data = json.loads(json_path.read_text(encoding="utf-8"))
-    assert data["run"]["matches"]["selected"] == {"TEST": 1, "ODI": 1, "T20I": 6}
+    assert data["run"]["matches"]["selected"] == {"TEST": 1, "ODI": 1, "T20I": 6, "IPL": 1}
     assert data["run"]["selection"]["date_from"] == "2023-01-01"
     assert "Afghanistan" in " ".join(data["coverage_notes"])
     assert "ODC" in data["attribution"] or "Open Data Commons" in data["attribution"]

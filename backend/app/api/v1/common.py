@@ -47,7 +47,7 @@ def source() -> DataSource:
     return CRICSHEET
 
 
-FORMAT_NAMES = {"test": "Tests", "odi": "ODIs", "t20i": "T20Is"}
+FORMAT_NAMES = {"test": "Tests", "odi": "ODIs", "t20i": "T20Is", "ipl": "IPL"}
 
 
 def coverage(conn: Connection) -> Coverage:
@@ -67,7 +67,12 @@ def coverage(conn: Connection) -> Coverage:
         + "); they are not complete career records."
     ]
     if requested_from:
-        later = [d for d in dataset if d.first_match_date and d.first_match_date > requested_from]
+        # The IPL began in 2008, so its later start is not a gap (noted separately below).
+        later = [
+            d
+            for d in dataset
+            if d.format != "ipl" and d.first_match_date and d.first_match_date > requested_from
+        ]
         if later:
             notes.append(
                 f"Matches were requested from {requested_from} onward, but the earliest "
@@ -78,6 +83,15 @@ def coverage(conn: Connection) -> Coverage:
                 + ": Cricsheet provides no earlier ball-by-ball data for those formats. Coverage "
                 "after those dates is also incomplete (some matches have no data file)."
             )
+    ipl = next((d for d in dataset if d.format == "ipl" and d.first_match_date), None)
+    if ipl is not None:
+        notes.append(
+            f"IPL: {ipl.matches} matches from the first season (2008) to {ipl.last_match_date}. "
+            "IPL statistics are always separate from international statistics: 'all formats' "
+            "means Test, ODI and T20I, never IPL. Seasons are named by the year they were "
+            "played, and franchise names are shown as recorded (renamed franchises are not "
+            "merged)."
+        )
     notes.extend(COVERAGE_NOTES)
     return Coverage(dataset=dataset, requested_from=requested_from, notes=notes)
 
@@ -107,9 +121,21 @@ def applied_filters(
     venue_id: int | None = None,
     innings: int | None = None,
     phase: str | None = None,
+    season: int | None = None,
+    team_id: int | None = None,
 ) -> AppliedFilters:
     """Echo of the effective filters. Unknown team/venue IDs are rejected (422)."""
-    opponent = venue = None
+    opponent = venue = team = None
+    if team_id is not None:
+        names = catalog.team_names(conn, {team_id})
+        if team_id not in names:
+            raise ApiError(
+                422,
+                "unknown_team",
+                f"No team with ID {team_id}.",
+                [{"loc": ["query", "team"], "msg": "unknown team ID"}],
+            )
+        team = TeamRef(id=team_id, name=names[team_id])
     if opponent_id is not None:
         names = catalog.team_names(conn, {opponent_id})
         if opponent_id not in names:
@@ -135,6 +161,8 @@ def applied_filters(
         combined=combined,
         date_from=date_from,
         date_to=date_to,
+        season=season,
+        team=team,
         opponent=opponent,
         venue=venue,
         innings=innings,

@@ -6,7 +6,8 @@ read-only `GET`s returning JSON; only the [account endpoints](#accounts) (`/auth
 change data, and they require a session.
 
 Statistics come from the imported **Cricsheet** ball-by-ball data (men's international Test, ODI
-and T20I; imported with a target start date of **2000-01-01**, but Cricsheet's data starts later
+and T20I, plus the men's Indian Premier League as the separate format `ipl`; imported with a
+target start date of **2000-01-01**, but Cricsheet's data starts later
 for each format — see `coverage`). They are **not complete career records**. Every statistics response includes `coverage` (imported matches per format with first
 and last start dates, plus known gaps such as the withheld Afghanistan matches) and `source`
 (Cricsheet attribution and the ODC-BY 1.0 licence link). Definitions of every number:
@@ -19,10 +20,12 @@ and last start dates, plus known gaps such as the withheld Afghanistan matches) 
 | Player IDs | Stable 8-character Cricsheet IDs (e.g. `ba607b88`). Names are not unique (48 short names are shared by different players in the imported 2000+ data), so always use `id` |
 | Match IDs | Cricsheet match IDs (e.g. `1384429`) |
 | Team / venue IDs | Integer IDs of this database; look them up with `/teams` and `/venues` |
-| `format` | `test`, `odi` or `t20i` (lower case; anything else is 422) |
+| `format` | `test`, `odi`, `t20i` or `ipl` (lower case; anything else is 422) |
+| IPL | A separate format, **never** part of "all formats": responses without `format`, `combined=true` totals and the unfiltered matches list cover Test, ODI and T20I only. Use `format=ipl` |
+| `season` | Statistics and comparisons: an IPL season (integer year from 2008, the year it was played), **only with `format=ipl`** (else 422 `season_requires_ipl`) and not together with `from`/`to` (422 `invalid_filter`). It is applied as that calendar year's dates; responses echo `season` and the dates |
 | Dates | `from` / `to` are match **start** dates, `YYYY-MM-DD`, inclusive; `to` earlier than `from` is 422 |
 | Missing values | `null` means "not available / cannot be calculated" (e.g. an average with no dismissals). Counts are integers; 0 means it did not happen in the covered matches |
-| Formats | Never mixed, except an explicit `combined=true` on `/players/{id}/stats` (labelled `format: "all"`) |
+| Formats | Never mixed, except an explicit `combined=true` on `/players/{id}/stats` (labelled `format: "all"`; international formats only) |
 | Pagination | `page` (≥ 1, default 1) and `page_size` (1–100, default 20). Responses include `pagination: {page, page_size, total, total_pages, has_next}`. A page past the end returns `items: []` with the true `total` |
 | Unknown / repeated parameters | Rejected with 422 (`unknown_parameter`, `repeated_parameter`) on every endpoint |
 | Filters echo | Statistics responses return the applied `filters`, including team and venue names |
@@ -75,7 +78,8 @@ GET /api/v1/players?q=virat%20kohli
 ```
 
 **Profile** — `id`, `name`, `unique_name`, `aliases`, external `identifiers`, and `formats`
-played (matches, first/last match date, teams) within the imported data.
+played (matches, first/last match date, `teams` names and `team_refs` with team IDs for the
+`team` filter) within the imported data. Formats are ordered Test, ODI, T20I, IPL.
 
 **Photos** — search results, profiles, comparison sides (`players[].photo`), Similar Players
 results (`results[].photo`) and favourites carry an optional `photo`. It is `null` when there is
@@ -85,11 +89,15 @@ no verified photo; the website then shows the player's initials. Otherwise it co
 the author and licence wherever the photo is used. Photos are matched by ESPNcricinfo ID only;
 see [data-sources.md](data-sources.md#9-player-photos).
 
-**Statistics** — filters: `format`, `from`, `to`, `opponent`, `venue`, `innings` (1–4),
-`combined`.
-- With `format`: one entry in `results`.
-- Without `format`: one entry **per format** (test, odi, t20i), never mixed.
-- `combined=true` (without `format`): one explicit all-format total, `format: "all"`.
+**Statistics** — filters: `format`, `from`, `to`, `season` (IPL only), `opponent`, `team`,
+`venue`, `innings` (1–4), `combined`.
+- With `format`: one entry in `results` (`format=ipl` for IPL statistics).
+- Without `format`: one entry **per international format** (test, odi, t20i), never mixed; IPL
+  is not included.
+- `combined=true` (without `format`): one explicit international total (Test + ODI + T20I,
+  never IPL), `format: "all"`.
+- `team={team_id}` (needs `format`): only matches the player played **for** that team, e.g. one
+  IPL franchise under the name recorded at the time (`opponent` is the team played against).
 - Each entry has `sample` (matches, batting/bowling innings, first/last match date), `batting`,
   `bowling`, `fielding` and `team_record` (the player's team results, kept separate from
   individual numbers).
@@ -98,10 +106,11 @@ see [data-sources.md](data-sources.md#9-player-photos).
 
 ```http
 GET /api/v1/players/ba607b88/stats?format=odi&from=2023-01-01&to=2023-12-31
+GET /api/v1/players/ba607b88/stats?format=ipl&season=2016&team=7
 ```
 
-**Match history** — same filters (`format` optional: without it every format is listed, each
-item labelled), `order` = `newest_first` (default) or `oldest_first`, and pagination. Each item:
+**Match history** — same filters, including `team` (`format` optional: without it the three
+international formats are listed, each item labelled; IPL matches need `format=ipl`), `order` = `newest_first` (default) or `oldest_first`, and pagination. Each item:
 `match_id`, `format`, `start_date`, `team`, `opponent`, `venue`, `team_result`, `batting` and
 `bowling` per innings, and `did_not_bat` / `did_not_bowl` flags (an empty batting list means did
 not bat, not a score of 0).
@@ -112,7 +121,7 @@ not bat, not a score of 0).
 
 **Splits** — `by` is `opponent`, `venue`, `innings`, `year` or `phase`; `format` is required. Rows
 have `key` (team/venue ID, innings number, year or phase), `label` and `batting` / `bowling`.
-Phases are fixed over ranges: ODI 1–10 / 11–40 / 41–50, T20I 1–6 / 7–15 / 16–20. For Tests
+Phases are fixed over ranges: ODI 1–10 / 11–40 / 41–50, T20I and IPL 1–6 / 7–15 / 16–20. For Tests
 `available` is `false` with a `note` (phases are not defined).
 
 ### Similar players
@@ -156,8 +165,10 @@ A player below the minimum sample gets `200` with `eligible: false`, `reasons`, 
 | `GET /matchups?batter=&bowler=&format=` | Batter v bowler |
 
 **Comparison contract (shared filters).**
-- `format` (required, single format), `from`, `to`, `opponent`, `venue`, `innings` and `phase`
-  are given **once** and applied to **both** players. Internally one `StatsFilter` object is
+- `format` (required, single format; `ipl` for IPL comparisons), `from`, `to`, `season` (IPL
+  only), `opponent`, `venue`, `innings` and `phase` are given **once** and applied to **both**
+  players. An IPL comparison only ever uses IPL matches. Saved comparisons store dates, so the
+  website saves an IPL season as that year's `from`/`to`. Internally one `StatsFilter` object is
   built and passed to both sides (tested).
 - There are no per-player filter parameters. Anything else (e.g. `format_b`, `from_a`,
   `combined`, or `format` given twice) is rejected with 422. This makes a mixed-format or
@@ -188,9 +199,9 @@ excludes wides); `dismissals` counts only dismissals credited to the bowler.
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /matches` | Search/list matches: `format`, `from`, `to`, `team`, `venue`, `season` (e.g. `2024`, `2023/24`), `order`, pagination. Ordered by start date then ID (stable paging) |
+| `GET /matches` | Search/list matches: `format`, `from`, `to`, `team`, `venue`, `season` (e.g. `2024`, `2023/24`; with `format=ipl` the year played, e.g. `2020`), `order`, pagination. Without `format` only international matches are listed. Ordered by start date then ID (stable paging). IPL items show `season` as the year played |
 | `GET /matches/{match_id}` | Metadata, result text, toss, squads and full scorecards (batting, bowling, extras, fall of wickets; super overs flagged) from the same engine as player statistics |
-| `GET /teams?q=` | Team IDs, match counts, formats |
+| `GET /teams?q=&format=` | Team IDs, match counts, formats; `format=ipl` lists the IPL franchises (names as recorded; renamed franchises are separate teams) |
 | `GET /venues?q=` | Venue IDs (name, city, Cricsheet venue ID when known), match counts |
 | `GET /coverage` | Dataset coverage per format, limitations and attribution |
 

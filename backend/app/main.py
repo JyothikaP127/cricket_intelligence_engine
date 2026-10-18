@@ -25,7 +25,9 @@ from app.core.request_id import REQUEST_ID_HEADER, RequestIDMiddleware
 from app.db.session import create_db_engine, create_session_factory
 
 DESCRIPTION = """
-Cricket analytics API for men's international **Test**, **ODI** and **T20I** cricket.
+Cricket analytics API for men's international **Test**, **ODI** and **T20I** cricket, and
+the men's **Indian Premier League** (`format=ipl`). IPL statistics are always kept separate:
+"all formats" means the three international formats only.
 
 Statistics are calculated from [Cricsheet](https://cricsheet.org) ball-by-ball data
 (ODC-BY 1.0) and cover only matches available there.

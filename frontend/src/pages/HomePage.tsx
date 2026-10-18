@@ -65,7 +65,7 @@ const FEATURES = [
   {
     to: "/matches",
     title: "Matches",
-    body: "Search Test, ODI and T20I matches and open full ball-by-ball scorecards.",
+    body: "Search Test, ODI, T20I and IPL matches and open full ball-by-ball scorecards.",
     icon: "🏟️",
     tint: "from-ball-50 to-white ring-ball-200 hover:ring-ball-500",
     bubble: "bg-ball-100",
@@ -90,10 +90,11 @@ export default function HomePage() {
         <HeroArt />
         <div className="relative max-w-2xl">
           <p className="inline-flex flex-wrap items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm font-semibold ring-1 ring-white/20">
-            <span>Men&apos;s international cricket</span>
+            <span>Men&apos;s cricket</span>
             <FormatChip format="test" />
             <FormatChip format="odi" />
             <FormatChip format="t20i" />
+            <FormatChip format="ipl" />
           </p>
           <h1 className="mt-5 text-4xl leading-tight font-extrabold tracking-tight sm:text-5xl">
             Every ball, every innings,{" "}
@@ -103,8 +104,8 @@ export default function HomePage() {
             .
           </h1>
           <p className="mt-4 max-w-xl text-lg text-pitch-50">
-            Player statistics, comparisons and scorecards for Test, ODI and T20I cricket, calculated
-            from Cricsheet ball-by-ball data.
+            Player statistics, comparisons and scorecards for international Test, ODI and T20I
+            cricket and the Indian Premier League, calculated from Cricsheet ball-by-ball data.
           </p>
           <form
             role="search"
@@ -187,7 +188,7 @@ export default function HomePage() {
         <Card title="About the statistics">
           <ul className="space-y-3 text-sm text-slate-700">
             {[
-              "Supported formats: men's international Test, ODI and T20I, always kept separate.",
+              "Supported formats: men's international Test, ODI and T20I, and the Indian Premier League (IPL), always kept separate. IPL is never added to international totals.",
               "Every number is calculated from imported ball-by-ball records; nothing is estimated.",
               "“—” means a value is not available (for example an average with no dismissals); it is never shown as 0.",
             ].map((item, i) => (

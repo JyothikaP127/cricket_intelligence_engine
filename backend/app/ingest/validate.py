@@ -35,8 +35,13 @@ DOCUMENTED_WICKET_KINDS = {
 }
 # Dismissals that do not count towards "all out" in the ten-wicket check.
 NOT_TEAM_WICKETS = {"retired hurt", "retired not out"}
-MAX_REGULAR_INNINGS = {MatchFormat.TEST: 4, MatchFormat.ODI: 2, MatchFormat.T20I: 2}
-STANDARD_OVERS = {MatchFormat.ODI: 50, MatchFormat.T20I: 20}
+MAX_REGULAR_INNINGS = {
+    MatchFormat.TEST: 4,
+    MatchFormat.ODI: 2,
+    MatchFormat.T20I: 2,
+    MatchFormat.IPL: 2,
+}
+STANDARD_OVERS = {MatchFormat.ODI: 50, MatchFormat.T20I: 20, MatchFormat.IPL: 20}
 OPTIONAL_METADATA = ("venue", "city", "event_name", "match_type_number", "toss_winner")
 TOSS_DECISIONS = {"bat", "field"}
 RESULTS = {"draw", "tie", "no result"}
@@ -99,7 +104,10 @@ def validate_match(
             "overs_limit_above_format_standard",
             f"{match.format} with overs={match.overs_limit} (standard {standard})",
         )
-    if match.format in (MatchFormat.ODI, MatchFormat.T20I) and match.overs_limit is None:
+    if (
+        match.format in (MatchFormat.ODI, MatchFormat.T20I, MatchFormat.IPL)
+        and match.overs_limit is None
+    ):
         result.missing_optional.append("overs")
     for name in OPTIONAL_METADATA:
         if getattr(match, name) is None:

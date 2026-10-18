@@ -10,10 +10,28 @@ export const FORMAT_LABELS: Record<string, string> = {
   test: "Test",
   odi: "ODI",
   t20i: "T20I",
-  all: "All formats (combined)",
+  ipl: "IPL",
+  all: "All international formats (combined)",
 };
 
-export const FORMATS: ApiFormat[] = ["test", "odi", "t20i"];
+/** Every format the API supports. IPL is a franchise league, never part of "all formats". */
+export const FORMATS: ApiFormat[] = ["test", "odi", "t20i", "ipl"];
+export const INTERNATIONAL_FORMATS: ApiFormat[] = ["test", "odi", "t20i"];
+
+/** First IPL season (2008); seasons are named by the year they were played. */
+export const FIRST_IPL_SEASON = 2008;
+
+/** IPL seasons from 2008 to the latest imported IPL match year (newest first). */
+export function iplSeasons(lastMatchDate: string | null | undefined): number[] {
+  const last = lastMatchDate ? Number(lastMatchDate.slice(0, 4)) : NaN;
+  if (!Number.isInteger(last) || last < FIRST_IPL_SEASON) return [];
+  return Array.from({ length: last - FIRST_IPL_SEASON + 1 }, (_, i) => last - i);
+}
+
+/** The date range covered by one IPL season (a calendar year). */
+export function seasonRange(season: number): { from: string; to: string } {
+  return { from: `${season}-01-01`, to: `${season}-12-31` };
+}
 
 export function formatLabel(format: string | null | undefined): string {
   return format ? (FORMAT_LABELS[format] ?? format.toUpperCase()) : UNAVAILABLE;

@@ -3,8 +3,9 @@
 A web application for cricket player comparison, recent-form analysis,
 head-to-head analysis, match exploration, favorites, and an AI assistant.
 
-Initial formats: men's international **Test**, **ODI** and **T20I**, kept
-separate throughout the application.
+Formats: men's international **Test**, **ODI** and **T20I**, and the men's **Indian Premier
+League (IPL)**, kept separate throughout the application. IPL statistics are never added to
+international totals ("all formats" means Test, ODI and T20I).
 
 > **Status:** Phase 9: deployed at **https://cricket-intelligence-xi.vercel.app** (Vercel
 > frontend, Azure App Service backend and Azure PostgreSQL in India South Central; see
@@ -147,9 +148,17 @@ pins from `python -m pip freeze`.
 
 ## Data ingestion (Cricsheet)
 
-Men's international **Test, ODI and T20I** ball-by-ball data from
+Men's international **Test, ODI and T20I** and men's **IPL** ball-by-ball data from
 [Cricsheet](https://cricsheet.org). Details, schema mapping and limitations:
 [docs/data-sources.md](docs/data-sources.md).
+
+**IPL** (`--formats ipl`, archive `ipl_male_json.zip`, 1,243 matches from 2008): imported as the
+separate format `IPL`. Seasons are named by the year played (Cricsheet's "2007/08", "2009/10" and
+"2020/21" labels are stored unchanged), franchise names are kept as recorded (renamed franchises
+are not merged), and Impact Player substitutes are credited with the match. After importing, run
+`python scripts/check_ipl_identities.py` (read-only identity checks) and
+`python -m app.services.similarity build --formats ipl`. The import added about 70 MB to the local
+database.
 
 Run from `backend/` with the virtual environment active. `download` and `validate` need no
 database; `import` and `report` need `DATABASE_URL` and an up-to-date schema.
@@ -382,8 +391,10 @@ transfer and its verification (`scripts/compare_databases.py`), similarity rebui
 times. Nothing is deployed until the hosting plan is approved.
 
 ## Data and attribution
-Ball-by-ball data from [Cricsheet](https://cricsheet.org), licensed under the
-[Open Data Commons Attribution License 1.0](http://opendatacommons.org/licenses/by/1.0/).
+International and IPL ball-by-ball data from [Cricsheet](https://cricsheet.org), licensed under
+the [Open Data Commons Attribution License 1.0](http://opendatacommons.org/licenses/by/1.0/).
+"Indian Premier League", "IPL" and the franchise names are trademarks of their owners and are
+used only to describe the data; this project is not affiliated with the BCCI or the IPL.
 The same attribution is returned by `GET /api/v1` (`data_source`) for display on the website.
 
 Statistics cover only matches available in Cricsheet and imported locally (requested from

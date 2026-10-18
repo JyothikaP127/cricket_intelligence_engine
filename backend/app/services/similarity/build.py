@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 # Matches per chunk, sized so a chunk holds roughly 80k deliveries in memory (a Test has about
 # 1,900 deliveries, an ODI about 530, a T20I about 230). Results do not depend on the chunk size.
-CHUNK_MATCHES = {"TEST": 40, "ODI": 100, "T20I": 200}
+CHUNK_MATCHES = {"TEST": 40, "ODI": 100, "T20I": 200, "IPL": 200}
 
 
 @dataclass

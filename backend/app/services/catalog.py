@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from sqlalchemy import Connection, func, or_, select, text
+from sqlalchemy import Connection, and_, func, or_, select, text
 from sqlalchemy.orm import aliased
 
 from app.models import (
@@ -126,13 +126,28 @@ def search_players(
             r.matched_on,
             r.matched_value,
             _QUALITY[r.rank],
-            sorted(r.formats),
+            sorted(r.formats, key=lambda f: FORMAT_ORDER.get(f, 9)),
             r.matches,
             r.last_match_date,
         )
         for r in rows
     ]
     return hits, total
+
+
+FORMAT_ORDER = {"TEST": 0, "ODI": 1, "T20I": 2, "IPL": 3}
+
+
+def format_rank(fmt: str) -> int:
+    """Sort key: Test, ODI, T20I, then IPL."""
+    return FORMAT_ORDER.get(fmt, 9)
+
+
+def season_label(fmt: str, season: str, start_date: date) -> str:
+    """Season shown to users. IPL seasons are named by the year they were played: Cricsheet
+    labels three of them "2007/08", "2009/10" and "2020/21" (stored unchanged), but each IPL
+    season falls within one calendar year. Other formats show Cricsheet's label."""
+    return str(start_date.year) if fmt == "IPL" else season
 
 
 @dataclass
@@ -142,6 +157,7 @@ class FormatAppearance:
     first_match_date: date
     last_match_date: date
     teams: list[str]
+    team_refs: list[tuple[int, str]] = field(default_factory=list)
 
 
 @dataclass
@@ -191,9 +207,20 @@ def player_profile(conn: Connection, person_id: str) -> PlayerProfile | None:
         .where(MatchPlayer.person_id == person_id)
         .group_by(Match.format)
     ).all()
-    order = {"TEST": 0, "ODI": 1, "T20I": 2}
+    order = FORMAT_ORDER
+    team_rows = conn.execute(
+        select(Match.format, Team.id, Team.name)
+        .distinct()
+        .join(MatchPlayer, MatchPlayer.match_id == Match.id)
+        .join(Team, Team.id == MatchPlayer.team_id)
+        .where(MatchPlayer.person_id == person_id)
+        .order_by(Match.format, Team.name, Team.id)
+    ).all()
+    refs: dict[str, list[tuple[int, str]]] = {}
+    for fmt, team_id, team_name in team_rows:
+        refs.setdefault(fmt, []).append((team_id, team_name))
     formats = sorted(
-        (FormatAppearance(r[0], r[1], r[2], r[3], sorted(r[4])) for r in rows),
+        (FormatAppearance(r[0], r[1], r[2], r[3], sorted(r[4]), refs.get(r[0], [])) for r in rows),
         key=lambda f: order.get(f.format, 9),
     )
     return PlayerProfile(
@@ -210,7 +237,14 @@ def player_profile(conn: Connection, person_id: str) -> PlayerProfile | None:
 # --- teams and venues ----------------------------------------------------------------------------
 
 
-def teams(conn: Connection, q: str | None, *, limit: int, offset: int) -> tuple[list[dict], int]:
+def teams(
+    conn: Connection, q: str | None, *, limit: int, offset: int, fmt: str | None = None
+) -> tuple[list[dict], int]:
+    """Teams with match counts; ``fmt`` keeps teams with matches in that format (counted
+    in that format only)."""
+    join_on = or_(Match.team1_id == Team.id, Match.team2_id == Team.id)
+    if fmt is not None:
+        join_on = and_(join_on, Match.format == fmt)
     counts = (
         select(
             Team.id,
@@ -218,7 +252,7 @@ def teams(conn: Connection, q: str | None, *, limit: int, offset: int) -> tuple[
             func.count(Match.id).label("matches"),
             func.array_agg(func.distinct(Match.format)).label("formats"),
         )
-        .join(Match, or_(Match.team1_id == Team.id, Match.team2_id == Team.id), isouter=True)
+        .join(Match, join_on, isouter=fmt is None)
         .group_by(Team.id)
     )
     if q:
@@ -235,7 +269,7 @@ def teams(conn: Connection, q: str | None, *, limit: int, offset: int) -> tuple[
             "id": r.id,
             "name": r.name,
             "matches": r.matches,
-            "formats": sorted(f for f in r.formats if f),
+            "formats": sorted((f for f in r.formats if f), key=format_rank),
         }
         for r in rows
     ], total
@@ -406,7 +440,7 @@ def dataset_coverage(conn: Connection) -> list[dict]:
             Match.format, func.count(), func.min(Match.start_date), func.max(Match.start_date)
         ).group_by(Match.format)
     ).all()
-    order = {"TEST": 0, "ODI": 1, "T20I": 2}
+    order = FORMAT_ORDER
     return sorted(
         (
             {"format": r[0], "matches": r[1], "first_match_date": r[2], "last_match_date": r[3]}

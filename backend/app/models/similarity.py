@@ -18,7 +18,7 @@ from app.db.base import Base
 class PlayerFormatFeatures(Base):
     __tablename__ = "player_format_features"
     __table_args__ = (
-        CheckConstraint("format IN ('TEST', 'ODI', 'T20I')", name="format_valid"),
+        CheckConstraint("format IN ('TEST', 'ODI', 'T20I', 'IPL')", name="format_valid"),
         CheckConstraint(
             "matches >= 0 AND bat_innings >= 0 AND bat_balls >= 0 AND bowl_legal_balls >= 0",
             name="counts_non_negative",

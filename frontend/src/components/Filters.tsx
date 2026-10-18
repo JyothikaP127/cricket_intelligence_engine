@@ -6,7 +6,7 @@ export function FormatSelect({
   value,
   onChange,
   allowAny = false,
-  anyLabel = "All formats",
+  anyLabel = "All international formats",
   allowCombined = false,
   options = FORMATS,
   id = "format",
@@ -36,7 +36,9 @@ export function FormatSelect({
             {formatLabel(f)}
           </option>
         ))}
-        {allowCombined && <option value="combined">All formats combined (explicit total)</option>}
+        {allowCombined && (
+          <option value="combined">All international formats combined (IPL excluded)</option>
+        )}
       </select>
     </div>
   );

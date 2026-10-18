@@ -18,11 +18,13 @@ from app.api.v1.common import (
     source,
 )
 from app.api.v1.params import (
+    FORMAT_HELP,
     FormatName,
     FromDate,
     OpponentId,
     Order,
     PageDep,
+    PlayerTeam,
     StatsQueryDep,
     ToDate,
     VenueId,
@@ -127,7 +129,14 @@ def get_player(conn: DbConnection, player_id: PlayerId) -> PlayerProfileResponse
     profile = catalog.player_profile(conn, player_id)
     if profile is None:
         player_ref(conn, player_id)  # raises 404
-    formats = [{**f.__dict__, "format": api_format(f.format)} for f in profile.formats]
+    formats = [
+        {
+            **f.__dict__,
+            "format": api_format(f.format),
+            "team_refs": [{"id": tid, "name": name} for tid, name in f.team_refs],
+        }
+        for f in profile.formats
+    ]
     return PlayerProfileResponse(
         **{**profile.__dict__, "formats": formats},
         photo=photo_for(profile.id),
@@ -141,31 +150,48 @@ def player_stats(
     conn: DbConnection,
     player_id: PlayerId,
     query: StatsQueryDep,
+    team: PlayerTeam = None,
     combined: Annotated[
         bool,
-        Query(description="Explicitly aggregate all three formats (cannot be used with 'format')"),
+        Query(
+            description="Explicitly aggregate the three international formats (Test, ODI, "
+            "T20I; never IPL). Cannot be used with 'format'."
+        ),
     ] = False,
 ) -> PlayerStatsResponse:
-    """Batting, bowling and fielding. With `format`, one result; without it, one result **per
-    format** (formats are never mixed); `combined=true` returns one explicit all-format total.
-    `opponent` gives the head-to-head record against that team (team results are separate)."""
+    """Batting, bowling and fielding. With `format`, one result; without it, one result per
+    **international** format (Test, ODI, T20I; formats are never mixed). IPL statistics are
+    returned only with `format=ipl`. `combined=true` returns one explicit international total
+    (IPL excluded). `opponent` gives the head-to-head record against that team; `team` keeps
+    only matches the player played for that team (e.g. one IPL franchise)."""
     if combined and query.format is not None:
         raise ApiError(422, "invalid_filter", "Use either 'format' or 'combined=true', not both.")
+    if team is not None and query.format is None:
+        raise ApiError(
+            422,
+            "format_required",
+            "'team' needs a single 'format'.",
+            [{"loc": ["query", "format"], "msg": "required with 'team'"}],
+        )
     player = player_ref(conn, player_id)
     label = "all" if combined else (query.format.value if query.format else "all")
+    date_from, date_to = query.match_dates
     filters = applied_filters(
         conn,
         format=label,
         combined=combined,
-        date_from=query.date_from,
-        date_to=query.date_to,
+        date_from=date_from,
+        date_to=date_to,
         opponent_id=query.opponent_id,
         venue_id=query.venue_id,
         innings=query.innings_number,
+        season=query.season,
+        team_id=team,
     )
     service = StatsService(conn)
     if combined or query.format is not None:
-        results = [service.player_stats(player_id, query.to_filter(combine_formats=combined))]
+        flt = query.to_filter(combine_formats=combined, team_id=team, player_id=player_id)
+        results = [service.player_stats(player_id, flt)]
     else:
         results = list(
             service.player_stats_by_format(
@@ -194,21 +220,33 @@ def match_history(
     player_id: PlayerId,
     query: StatsQueryDep,
     page: PageDep,
+    team: PlayerTeam = None,
     order: Order = Order.newest_first,
 ) -> MatchHistoryResponse:
     """Every match the player was listed in (paged), with their innings in it. Without
-    `format` all formats are listed (each item states its format; nothing is aggregated)."""
+    `format` the three international formats are listed (each item states its format;
+    nothing is aggregated); IPL matches are listed with `format=ipl`."""
+    if team is not None and query.format is None:
+        raise ApiError(
+            422,
+            "format_required",
+            "'team' needs a single 'format'.",
+            [{"loc": ["query", "format"], "msg": "required with 'team'"}],
+        )
     player = player_ref(conn, player_id)
+    date_from, date_to = query.match_dates
     filters = applied_filters(
         conn,
         format=query.format.value if query.format else "all",
-        date_from=query.date_from,
-        date_to=query.date_to,
+        date_from=date_from,
+        date_to=date_to,
         opponent_id=query.opponent_id,
         venue_id=query.venue_id,
         innings=query.innings_number,
+        season=query.season,
+        team_id=team,
     )
-    flt = query.to_filter(combine_formats=query.format is None)
+    flt = query.to_filter(combine_formats=query.format is None, team_id=team, player_id=player_id)
     items, total = StatsService(conn).match_history(
         player_id,
         flt,
@@ -231,7 +269,7 @@ def match_history(
 def recent_form(
     conn: DbConnection,
     player_id: PlayerId,
-    format: Annotated[FormatName, Query(description="test, odi or t20i")],
+    format: Annotated[FormatName, Query(description=FORMAT_HELP)],
     limit: Annotated[int, Query(ge=1, le=50, description="Number of most recent matches")] = 10,
     date_from: FromDate = None,
     date_to: ToDate = None,
@@ -270,21 +308,28 @@ def recent_form(
 
 @router.get("/{player_id}/splits/{by}", response_model=SplitsResponse, summary="Player splits")
 def player_splits(
-    conn: DbConnection, player_id: PlayerId, by: SplitBy, query: StatsQueryDep
+    conn: DbConnection,
+    player_id: PlayerId,
+    by: SplitBy,
+    query: StatsQueryDep,
+    team: PlayerTeam = None,
 ) -> SplitsResponse:
     """Batting and bowling grouped by `opponent`, `venue`, `innings`, `year` or `phase` for
-    one format. Phases: ODI 1-10/11-40/41-50, T20I 1-6/7-15/16-20 (over numbers); not
+    one format. Phases: ODI 1-10/11-40/41-50, T20I and IPL 1-6/7-15/16-20 (over numbers); not
     available for Tests (`available: false`)."""
     player = player_ref(conn, player_id)
-    flt = query.to_filter()
+    flt = query.to_filter(team_id=team, player_id=player_id)
+    date_from, date_to = query.match_dates
     filters = applied_filters(
         conn,
-        format=query.format.value,
-        date_from=query.date_from,
-        date_to=query.date_to,
+        format=query.format.value,  # type: ignore[union-attr]  # to_filter requires a format
+        date_from=date_from,
+        date_to=date_to,
         opponent_id=query.opponent_id,
         venue_id=query.venue_id,
         innings=query.innings_number,
+        season=query.season,
+        team_id=team,
     )
     engine_by = "innings_number" if by == SplitBy.innings else by.value
     try:

@@ -18,7 +18,9 @@ REPORT_SUBDIR = "quality_reports"
 
 COVERAGE_NOTES = [
     "Source: Cricsheet ball-by-ball data for men's international Test, ODI and T20I matches "
-    "(match_type T20 + team_type international; non-official IT20 and club matches excluded).",
+    "(match_type T20 + team_type international; non-official IT20 matches excluded) and the "
+    "men's Indian Premier League (IPL; the only club competition imported, kept as a separate "
+    "format and never added to international totals).",
     "Cricsheet does not cover all historical international cricket: men's ball-by-ball data "
     "starts around 2001 and earlier careers are only partly covered.",
     "Cricsheet currently withholds matches involving Afghanistan's men's team or played in the "

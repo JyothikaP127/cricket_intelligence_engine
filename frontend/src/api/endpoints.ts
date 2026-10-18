@@ -7,7 +7,7 @@ import type { components } from "./schema";
 
 type S = components["schemas"];
 
-export type ApiFormat = "test" | "odi" | "t20i";
+export type ApiFormat = "test" | "odi" | "t20i" | "ipl";
 export type Phase = "powerplay" | "middle" | "death";
 export type SplitBy = "opponent" | "venue" | "innings" | "year" | "phase";
 export type Order = "newest_first" | "oldest_first";
@@ -56,6 +56,13 @@ export interface StatsFilters {
   opponent?: number;
   venue?: number;
   innings?: number;
+  /** IPL season (the year it was played); only with format "ipl", never with from/to. */
+  season?: number;
+}
+
+/** Player endpoints only: matches the player played for this team (e.g. one IPL franchise). */
+export interface PlayerTeamFilter {
+  team?: number;
 }
 
 export interface PageParams {
@@ -74,7 +81,11 @@ export const api = {
   player: (id: string, signal?: Signal) =>
     apiGet<PlayerProfileResponse>(`/players/${encodeURIComponent(id)}`, {}, signal),
 
-  playerStats: (id: string, filters: StatsFilters & { combined?: boolean }, signal?: Signal) =>
+  playerStats: (
+    id: string,
+    filters: StatsFilters & PlayerTeamFilter & { combined?: boolean },
+    signal?: Signal,
+  ) =>
     apiGet<PlayerStatsResponse>(
       `/players/${encodeURIComponent(id)}/stats`,
       { ...filters, combined: filters.combined ? true : undefined },
@@ -83,7 +94,7 @@ export const api = {
 
   playerMatches: (
     id: string,
-    filters: StatsFilters & PageParams & { order?: Order },
+    filters: StatsFilters & PlayerTeamFilter & PageParams & { order?: Order },
     signal?: Signal,
   ) =>
     apiGet<MatchHistoryResponse>(
@@ -110,7 +121,12 @@ export const api = {
       signal,
     ),
 
-  playerSplits: (id: string, by: SplitBy, filters: StatsFilters, signal?: Signal) =>
+  playerSplits: (
+    id: string,
+    by: SplitBy,
+    filters: StatsFilters & PlayerTeamFilter,
+    signal?: Signal,
+  ) =>
     apiGet<SplitsResponse>(
       `/players/${encodeURIComponent(id)}/splits/${by}`,
       { ...filters },
@@ -153,8 +169,8 @@ export const api = {
   match: (id: string, signal?: Signal) =>
     apiGet<MatchDetailResponse>(`/matches/${encodeURIComponent(id)}`, {}, signal),
 
-  teams: (q: string, page: PageParams = {}, signal?: Signal) =>
-    apiGet<TeamListResponse>("/teams", { q, ...page }, signal),
+  teams: (q: string, page: PageParams & { format?: ApiFormat } = {}, signal?: Signal) =>
+    apiGet<TeamListResponse>("/teams", { q: q || undefined, ...page }, signal),
 
   venues: (q: string, page: PageParams = {}, signal?: Signal) =>
     apiGet<VenueListResponse>("/venues", { q, ...page }, signal),

@@ -12,7 +12,8 @@ Checks (per innings unless noted):
   innings' legal balls.
 - ``target`` (match): in a limited-overs match without a result method (e.g. no D/L), the
   second innings target == first innings total + 1 (source field ``target.runs``). Only
-  full-length chases are checked (target overs == 20/50 and the match had a result).
+  full-length chases are checked (target overs == 20 for T20I/IPL, 50 for ODI, and the match
+  had a result).
 - ``margin_runs`` (match): a win "by runs" without a method == winner's runs - loser's runs over
   regular innings (works for innings victories too).
 - ``tie`` (match): a tie without a method has equal regular-innings totals.
@@ -141,8 +142,8 @@ def _check_match(m, cards: list[InningsScorecard], report: ReconciliationReport)
     totals: dict[int, int] = defaultdict(int)
     for card in regular:
         totals[card.batting_team_id] += card.total
-    limited = m.format in ("ODI", "T20I")
-    full_overs = {"ODI": 50, "T20I": 20}.get(m.format)
+    limited = m.format in ("ODI", "T20I", "IPL")
+    full_overs = {"ODI": 50, "T20I": 20, "IPL": 20}.get(m.format)
     chase = regular[1] if len(regular) >= 2 else None
     # Only full-length chases: a rain-revised target (fewer target overs) may have no recorded
     # method when the match then ended without a result.
@@ -226,7 +227,7 @@ def print_report(report: ReconciliationReport) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Reconcile computed scorecards with source data")
-    parser.add_argument("--format", choices=["TEST", "ODI", "T20I"])
+    parser.add_argument("--format", choices=["TEST", "ODI", "T20I", "IPL"])
     args = parser.parse_args(argv)
     from app.core.config import get_settings
 

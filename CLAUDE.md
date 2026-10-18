@@ -27,7 +27,15 @@ Build Cricket Intelligence, a full-stack cricket analytics application.
   Details in `docs/data-sources.md`.
 - Format rule: Test = `match_type "Test"`, ODI = `"ODI"`, T20I = `"T20"`,
   each with `team_type "international"` and `gender "male"`. `IT20` means
-  non-official T20 internationals and is excluded; club T20 is excluded.
+  non-official T20 internationals and is excluded. The only club competition is the IPL
+  (format `IPL`: `"T20"` + `team_type "club"` + `info.event.name == "Indian Premier League"`,
+  archive `ipl_male_json.zip`); every other club match is excluded.
+- IPL (added 2026-10-18): a separate format, **never** part of "all formats" (combined totals,
+  unfiltered stats/history/match lists use `INTERNATIONAL_FORMATS` only). Seasons are named by
+  the year played (raw Cricsheet labels "2007/08", "2009/10", "2020/21" stay unchanged in the
+  database); franchise names stay as recorded (never merge renamed franchises); Impact Player
+  substitutes are credited with the match. Check identities with
+  `python scripts/check_ipl_identities.py` after an IPL import.
 - Players are keyed by Cricsheet registry ID, never by name.
 - Local development imports matches from 2000-01-01 onward (match start date; pass `--from 2000-01-01`
   explicitly). Cricsheet data starts 2001-12-19 (Test), 2002-06-27 (ODI), 2005-02-17 (T20I).
@@ -94,8 +102,9 @@ Build Cricket Intelligence, a full-stack cricket analytics application.
   `python -m pytest -q`. DB tests use `TEST_DATABASE_URL` only; never reset the dev database.
 - Frontend (`frontend/`): `npm run typecheck`, `npm run lint`, `npm run format:check`,
   `npm test`, `npm run build`.
-- Data: `python -m app.services.stats.reconcile` (0 internal failures) and
-  `python scripts/compare_databases.py` (read-only comparison of local and production).
+- Data: `python -m app.services.stats.reconcile` (0 internal failures; `--format IPL` for the IPL),
+  `python scripts/check_ipl_identities.py` and `python scripts/compare_databases.py` (read-only
+  comparison of local and production).
 
 ## Production security requirements
 - Secrets live only in the App Service settings and the Vercel env (`ORIGIN_SECRET`): never in

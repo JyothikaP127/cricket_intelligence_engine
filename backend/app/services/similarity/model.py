@@ -169,6 +169,8 @@ MINIMUMS: dict[str, Minimums] = {
     "TEST": Minimums(innings=10, batting_balls=600, dismissals=10, bowling_balls=1200, wickets=15),
     "ODI": Minimums(innings=10, batting_balls=300, dismissals=10, bowling_balls=600, wickets=15),
     "T20I": Minimums(innings=10, batting_balls=150, dismissals=8, bowling_balls=240, wickets=10),
+    # IPL is a separate pool (franchise T20, compared only with other IPL records).
+    "IPL": Minimums(innings=10, batting_balls=150, dismissals=8, bowling_balls=240, wickets=10),
 }
 
 

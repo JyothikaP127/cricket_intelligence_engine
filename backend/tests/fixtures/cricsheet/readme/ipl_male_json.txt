@@ -1,0 +1,27 @@
+This zip archive contains data files from Cricsheet in JSON format. This
+archive contains 1243 Indian Premier League matches.
+
+
+The JSON data files contained in this zip file are version 1.2.0, and 1.3.0
+files. You can learn about the structure of these files at
+https://cricsheet.org/format/json/
+
+
+You can find the available downloads at https://cricsheet.org/downloads/, and
+you can find the most up-to-date version of this zip file at
+https://cricsheet.org/downloads/ipl_male_json.zip
+
+
+The matches contained in this zip archive are listed below. The first field is
+the start date of the match (for test matches or other multi-day matches), or
+the actual date (for all other types of match). The second is the type of
+teams involved, whether 'club', or 'international'. The third is the type of
+match, either Test, ODI, ODM, T20, IT20, MDM, or a club competition code (such
+as IPL). The 4th field is the gender of the players involved in the match. The
+5th field is the id of the match, and the remainder of the line shows the
+teams involved in the match.
+
+
+2023-03-31 - club - IPL - male - 1359475 - Chennai Super Kings vs Gujarat Titans
+2020-09-28 - club - IPL - male - 1216547 - Royal Challengers Bangalore vs Mumbai Indians
+2008-04-18 - club - IPL - male - 335982 - Royal Challengers Bangalore vs Kolkata Knight Riders

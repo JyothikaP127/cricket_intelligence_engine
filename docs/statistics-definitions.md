@@ -8,9 +8,11 @@ from explicit delivery scenarios, and is checked against real imported matches i
 
 ## 1. General principles
 
-- **Formats are separate.** Every statistic is for one format (`TEST`, `ODI`, `T20I`). A combined
-  figure is produced only when explicitly requested (`StatsFilter(combine_formats=True)`) and is
-  labelled as combined.
+- **Formats are separate.** Every statistic is for one format (`TEST`, `ODI`, `T20I`, `IPL`). A
+  combined figure is produced only when explicitly requested (`StatsFilter(combine_formats=True)`)
+  and is labelled as combined. **A combined figure covers the three international formats only;
+  the IPL (a franchise league) is never added to international totals** and is shown only when
+  it is the selected format.
 - **Coverage is stated.** Statistics cover only matches imported from Cricsheet (locally: matches
   starting 2000-01-01 or later, which in practice means from 2001-12-19 for Tests, 2002-06-27 for
   ODIs and 2005-02-17 for T20Is). Player results report the number of matches and the first/last
@@ -170,12 +172,15 @@ An unfinished final over is not a maiden.
 | Innings number | Position of the innings in the match (1–2 limited overs; 1–4 Tests) |
 | Date range | Match **start** date, inclusive |
 | Year | Calendar year of the match start date |
+| IPL season | The year the season was played (= calendar year of the match start date; Cricsheet's labels "2007/08", "2009/10" and "2020/21" mean the 2008, 2010 and 2020 seasons) |
+| Team (player filter) | Only matches in which the player was listed for that team (e.g. one IPL franchise, under the name recorded for that match) |
 
 **Phases** (limited overs only; by 1-based over number):
 
 | Format | Powerplay | Middle | Death |
 |---|---|---|---|
 | T20I | overs 1–6 | 7–15 | 16–20 |
+| IPL | overs 1–6 | 7–15 | 16–20 |
 | ODI | overs 1–10 | 11–40 | 41–50 |
 | Test | not available | — | — |
 
@@ -215,12 +220,17 @@ rate follow §4 and are `null` with zero denominators.
 
 ## 11. Format differences
 
-| | Test | ODI | T20I |
-|---|---|---|---|
-| Innings per side | up to 2 | 1 | 1 |
-| Phase splits | not available | 1–10 / 11–40 / 41–50 | 1–6 / 7–15 / 16–20 |
-| Best match figures | meaningful (two innings) | = best innings | = best innings |
-| Overs limit | none (`null`) | 50 | 20 |
+| | Test | ODI | T20I | IPL |
+|---|---|---|---|---|
+| Innings per side | up to 2 | 1 | 1 | 1 |
+| Phase splits | not available | 1–10 / 11–40 / 41–50 | 1–6 / 7–15 / 16–20 | 1–6 / 7–15 / 16–20 |
+| Best match figures | meaningful (two innings) | = best innings | = best innings | = best innings |
+| Overs limit | none (`null`) | 50 | 20 | 20 |
+
+IPL scoring rules are the same as for T20Is. **Impact Player** substitutes (2023 onwards) and
+the players they replace are both listed in the team's squad by Cricsheet, so both are credited
+with the match (matches played counts them; only deliveries they actually faced, bowled or
+fielded count towards their batting, bowling and fielding).
 
 ## 12. Verification
 
@@ -292,6 +302,10 @@ as context but not scored: it depends heavily on position and wicket-keeping and
 | Test | 10 | 600, 10 | 1,200, 15 |
 | ODI | 10 | 300, 10 | 600, 15 |
 | T20I | 10 | 150, 8 | 240, 10 |
+| IPL | 10 | 150, 8 | 240, 10 |
+
+The IPL has its own pool: IPL players are compared only with other IPL records, never with
+international ones.
 
 A rate built on *n* events has a relative standard error of roughly 1/√n (10 dismissals ≈ ±32%,
 15 wickets ≈ ±26%), and strike rates and economy need enough balls to settle. Without minimums,

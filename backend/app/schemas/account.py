@@ -90,7 +90,7 @@ class FavoriteResult(BaseModel):
 
 # --- saved comparisons ---------------------------------------------------------------------------
 
-FormatName = Literal["test", "odi", "t20i"]
+FormatName = Literal["test", "odi", "t20i", "ipl"]
 PhaseName = Literal["powerplay", "middle", "death"]
 
 

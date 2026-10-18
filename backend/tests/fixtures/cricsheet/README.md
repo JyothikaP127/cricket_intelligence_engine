@@ -3,7 +3,8 @@
 These files are a **small extract of real Cricsheet data**, used only by the automated tests.
 
 - **Source:** [Cricsheet](https://cricsheet.org) — `tests_male_json.zip`, `odis_male_json.zip`,
-  `t20s_male_json.zip`, `register/people.csv` and `register/names.csv`, downloaded 2026-10-16.
+  `t20s_male_json.zip`, `register/people.csv` and `register/names.csv`, downloaded 2026-10-16;
+  `ipl_male_json.zip` downloaded 2026-10-18.
 - **Licence:** Open Data Commons Attribution License 1.0 (ODC-BY),
   <http://opendatacommons.org/licenses/by/1.0/>. The licence text distributed inside the Cricsheet
   archives is kept unchanged in [`LICENSE.txt`](LICENSE.txt).
@@ -19,7 +20,10 @@ These files are a **small extract of real Cricsheet data**, used only by the aut
 - `readme/<archive>.txt`: the original archive `README.txt` header paragraph plus only the index
   lines for the matches above.
 - `register/people.csv`, `register/names.csv`: the original header plus only the rows for the
-  people referenced by these matches (499 people). Rows are unchanged.
+  people referenced by these matches (562 people, including 63 added for the IPL matches). Rows
+  are unchanged.
+- `matches/ipl_male_json/<id>.json` (3 IPL matches) and `readme/ipl_male_json.txt` follow the
+  same rules (whitespace removed only; README header plus their index lines).
 
 Tests that need invalid input (malformed JSON, unknown names, corrupt archives) derive it from
 these files inside the test itself; those derived variants are never written to the database
@@ -44,6 +48,9 @@ used for development or production.
 | 1141835 | T20I | `non_boundary` runs |
 | 1511998 | T20I | no officials listed |
 | 1407719 | T20I | outcome `method: Awarded` |
+| 335982 | IPL | the first IPL match (2008), season labelled "2007/08" |
+| 1216547 | IPL | 2020 tie decided by a super over, season labelled "2020/21" |
+| 1359475 | IPL | 2023 Impact Player substitutions (squads of 12) |
 
 ### Statistics edge cases (`matches_extra/`)
 

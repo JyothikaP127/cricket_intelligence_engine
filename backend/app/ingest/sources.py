@@ -1,7 +1,7 @@
 """Official Cricsheet source files used by the pipeline.
 
 Verified against https://cricsheet.org/downloads/ and https://cricsheet.org/register/ on
-2026-10-16. Licence: Open Data Commons Attribution License 1.0 (https://cricsheet.org/licensing/).
+2026-10-16 (IPL archive: 2026-10-18). Licence: Open Data Commons Attribution License 1.0 (https://cricsheet.org/licensing/).
 """
 
 from dataclasses import dataclass
@@ -22,6 +22,19 @@ class MatchFormat(StrEnum):
     TEST = "TEST"
     ODI = "ODI"
     T20I = "T20I"
+    IPL = "IPL"  # Indian Premier League (franchise T20); never part of international totals
+
+
+#: Men's international formats. "All formats" (combined totals, unfiltered lists) means these
+#: three only; IPL is shown only when it is selected explicitly.
+INTERNATIONAL_FORMATS: tuple[MatchFormat, ...] = (
+    MatchFormat.TEST,
+    MatchFormat.ODI,
+    MatchFormat.T20I,
+)
+
+#: ``info.event.name`` required for a match to count as IPL.
+IPL_EVENT_NAME = "Indian Premier League"
 
 
 SourceKind = Literal["archive", "csv"]
@@ -50,6 +63,9 @@ ARCHIVES: dict[MatchFormat, SourceFile] = {
     ),
     MatchFormat.T20I: SourceFile(
         "t20is", "downloads/t20s_male_json.zip", "archive", 200_000_000, MatchFormat.T20I
+    ),
+    MatchFormat.IPL: SourceFile(
+        "ipl", "downloads/ipl_male_json.zip", "archive", 100_000_000, MatchFormat.IPL
     ),
 }
 

@@ -28,7 +28,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
 
-MATCH_FORMATS = ("TEST", "ODI", "T20I")
+MATCH_FORMATS = ("TEST", "ODI", "T20I", "IPL")
 
 
 class Team(Base):

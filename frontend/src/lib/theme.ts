@@ -1,4 +1,4 @@
-/** Colour themes for the three formats (decoration only: the format name is always shown too). */
+/** Colour themes for the formats (decoration only: the format name is always shown too). */
 export interface FormatTheme {
   /** Pill/chip: background, text and ring colours (AA contrast). */
   chip: string;
@@ -23,6 +23,11 @@ const THEMES: Record<string, FormatTheme> = {
     chip: "bg-sun-100 text-sun-900 ring-sun-200",
     accent: "from-sun-300 to-amber-500",
     soft: "from-sun-50",
+  },
+  ipl: {
+    chip: "bg-violet-100 text-violet-900 ring-violet-200",
+    accent: "from-violet-500 to-fuchsia-600",
+    soft: "from-violet-50",
   },
 };
 

@@ -29,10 +29,44 @@ def test_every_fixture_parses(match_id: str) -> None:
 
 @pytest.mark.parametrize(
     ("match_id", "expected"),
-    [("1387604", MatchFormat.TEST), ("1554409", MatchFormat.ODI), ("1424761", MatchFormat.T20I)],
+    [
+        ("1387604", MatchFormat.TEST),
+        ("1554409", MatchFormat.ODI),
+        ("1424761", MatchFormat.T20I),
+        ("1359475", MatchFormat.IPL),
+    ],
 )
-def test_all_three_formats(match_id: str, expected: MatchFormat) -> None:
+def test_all_four_formats(match_id: str, expected: MatchFormat) -> None:
     assert parse(match_id).format == expected
+
+
+@pytest.mark.parametrize(
+    ("event", "expected", "reason"),
+    [
+        ("Indian Premier League", MatchFormat.IPL, ""),
+        ("Big Bash League", None, "team_type_club"),
+        ("indian premier league", None, "team_type_club"),  # exact name only
+        (None, None, "team_type_club"),
+    ],
+)
+def test_only_the_ipl_is_accepted_among_club_competitions(event, expected, reason) -> None:
+    assert classify("T20", "club", "male", event) == (expected, reason)
+    # An IPL-named event that is not a men's club T20 is never IPL.
+    assert classify("T20", "club", "female", event)[0] is None
+    assert classify("ODM", "club", "male", event)[0] is None
+    assert classify("T20", "international", "male", event)[0] is MatchFormat.T20I
+
+
+def test_ipl_fixture_keeps_raw_season_and_impact_player_replacements() -> None:
+    match = parse("1216547")
+    assert (match.format, match.season, match.team_type) == (MatchFormat.IPL, "2020/21", "club")
+    impact = parse("1359475")
+    replacements = [r for i in impact.innings for d in i.deliveries for r in d.replacements]
+    assert {r.reason for r in replacements} == {"impact_player"}
+    assert {r.in_name for r in replacements} == {"TU Deshpande", "B Sai Sudharsan"}
+    for r in replacements:  # both the incoming and replaced players are in the squad
+        assert r.team is not None
+        assert {r.in_name, r.out_name} <= set(impact.players[r.team])
 
 
 @pytest.mark.parametrize(

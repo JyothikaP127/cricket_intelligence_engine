@@ -474,7 +474,7 @@ def test_favorites(client: TestClient) -> None:
     listing = client.get("/api/v1/me/favorites").json()
     assert listing["total"] == 2
     kohli = next(i for i in listing["items"] if i["player"]["id"] == KOHLI)
-    assert kohli["formats"] == ["test"] and kohli["matches"] == 1
+    assert kohli["formats"] == ["test", "ipl"] and kohli["matches"] == 3
     err(client.put("/api/v1/me/favorites/ffffffff", headers=h), 404, "player_not_found")
     err(client.put("/api/v1/me/favorites/NOTANID", headers=h), 422, "validation_error")
     assert client.delete(f"/api/v1/me/favorites/{KOHLI}", headers=h).status_code == 204

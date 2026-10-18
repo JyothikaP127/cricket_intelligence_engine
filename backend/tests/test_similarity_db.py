@@ -1,5 +1,6 @@
 """Similarity build, API and historical coverage against real fixtures in TEST_DATABASE_URL."""
 
+import re
 from collections.abc import Iterator
 from datetime import date
 
@@ -66,7 +67,7 @@ def rows(engine: Engine) -> list[dict]:
 
 def test_build_matches_statistics_engine_for_every_player(engine: Engine) -> None:
     results = build_all(engine)
-    assert {r.format for r in results} == {"TEST", "ODI", "T20I"}
+    assert {r.format for r in results} == {"TEST", "ODI", "T20I", "IPL"}
     stored = rows(engine)
     assert stored
     with engine.connect() as conn:
@@ -192,10 +193,18 @@ def test_coverage_reports_target_and_actual_dates_per_format(client: TestClient)
     cov = client.get("/api/v1/coverage").json()["coverage"]
     assert cov["requested_from"] == "2000-01-01"
     firsts = {d["format"]: d["first_match_date"] for d in cov["dataset"]}
-    assert firsts == {"test": "2009-02-13", "odi": "2016-06-19", "t20i": "2018-07-29"}
+    assert firsts == {
+        "test": "2009-02-13",
+        "odi": "2016-06-19",
+        "t20i": "2018-07-29",
+        "ipl": "2008-04-18",
+    }
     later_note = next(n for n in cov["notes"] if "requested from 2000-01-01" in n)
     assert "Tests (2009-02-13)" in later_note and "T20Is (2018-07-29)" in later_note
-    assert not any("2023" in n and "only" in n for n in cov["notes"])
+    assert "IPL" not in later_note  # the IPL began in 2008: not a coverage gap
+    assert any(n.startswith("IPL: 3 matches from the first season (2008)") for n in cov["notes"])
+    # No leftover claim that coverage starts in 2023 (the old local import range).
+    assert not any(re.search(r"from 2023|2023 onward", n) for n in cov["notes"])
 
 
 @pytest.mark.parametrize(

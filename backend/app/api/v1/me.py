@@ -30,6 +30,7 @@ from app.schemas.account import (
 )
 from app.schemas.errors import ErrorResponse
 from app.schemas.stats import PlayerRef
+from app.services.catalog import format_rank
 from app.services.photos import photo_for
 
 router = APIRouter(
@@ -78,7 +79,9 @@ def list_favorites(current: CurrentUserDep, conn: DbConnection) -> FavoriteListR
         FavoriteOut(
             player=PlayerRef(id=r.id, name=r.unique_name or r.name),
             photo=photo_for(r.id),
-            formats=sorted(f.lower() for f in (r.formats or []) if f),
+            formats=[
+                f.lower() for f in sorted((f for f in (r.formats or []) if f), key=format_rank)
+            ],
             matches=r.matches or 0,
             last_match_date=r.last,
             added_at=r.created_at,
