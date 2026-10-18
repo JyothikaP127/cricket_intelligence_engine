@@ -1,12 +1,26 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import App from "../App";
 import { comparison, profile, statsResponse } from "../test/fixtures";
 import { errorBody, mockApi, type Handler } from "../test/utils";
 import { AuthProvider, safeNext } from "./AuthContext";
+
+// These tests render the whole app, whose pages are lazily loaded route chunks. In a test run
+// each chunk is compiled on first use, which can take seconds when every worker is busy; that
+// delay used to fall inside the assertions' wait windows and made the tests flaky. Loading the
+// modules once up front means React.lazy resolves them from the module cache, so the tests
+// measure the auth flows rather than on-demand compilation.
+beforeAll(async () => {
+  await Promise.all([
+    import("../pages/AuthPages"),
+    import("../pages/AccountPages"),
+    import("../pages/ComparePage"),
+    import("../pages/PlayerPage"),
+  ]);
+}, 60_000);
 
 const CSRF = "c".repeat(64);
 const session = {
@@ -63,7 +77,7 @@ describe("authentication flows", () => {
     await userEvent.type(screen.getByLabelText("Email"), "fan@example.com");
     await userEvent.type(screen.getByLabelText("Password"), "Correct horse battery 9");
     await userEvent.click(screen.getByRole("button", { name: "Log in" }));
-    // The favourites page is a lazily loaded route chunk; the first load can take a moment.
+    // The favourites page is a lazily loaded route chunk (preloaded above).
     expect(
       await screen.findByRole("heading", { name: "Favourite players" }, { timeout: 15_000 }),
     ).toBeInTheDocument();
