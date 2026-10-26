@@ -1,4 +1,7 @@
-# Cricket Intelligence API (v1)
+# Cricket Atlas API reference (v1)
+
+The backend behind the Cricket Atlas website. It still identifies itself as "Cricket Intelligence
+API", the project's original name, in `GET /api/v1`, `/health` and the OpenAPI title.
 
 Base path: `/api/v1`. Interactive documentation: `/docs` (Swagger UI) and `/redoc`; the schema is
 `/openapi.json` (enabled by default except in production). All statistics endpoints are public,

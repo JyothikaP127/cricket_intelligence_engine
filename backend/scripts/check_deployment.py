@@ -1,4 +1,4 @@
-"""Verify a deployed Cricket Intelligence site and measure its response times.
+"""Verify a deployed Cricket Atlas site and measure its response times.
 
 Usage (from ``backend/``; standard library only)::
 

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "React frontend for Cricket Intelligence (statistics from the FastAPI backend).",
+  "description": "React frontend for Cricket Atlas (statistics from the FastAPI backend).",
   "engines": {
     "node": ">=20"
   },

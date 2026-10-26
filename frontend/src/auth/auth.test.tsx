@@ -98,6 +98,8 @@ describe("authentication flows", () => {
     await userEvent.type(screen.getByLabelText("Password"), "wrong password");
     await userEvent.click(screen.getByRole("button", { name: "Log in" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Invalid email or password.");
+    // The header's home link carries the public site name.
+    expect(screen.getByRole("link", { name: "Cricket Atlas" })).toHaveAttribute("href", "/");
     expect(screen.getByLabelText("Password")).toHaveValue("");
   });
 

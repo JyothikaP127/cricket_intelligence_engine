@@ -1,7 +1,14 @@
 # Project instructions for Claude Code
 
 ## Project
-Build Cricket Intelligence, a full-stack cricket analytics application.
+Build Cricket Atlas, a full-stack cricket analytics application.
+
+Public name (since 2026-10-27): **Cricket Atlas**, used on the website and in user-facing docs.
+"Cricket Intelligence" is the original project name and stays in technical identifiers:
+- the repository, the Vercel project and Azure resources, the live URLs and package names;
+- the database names, the API's `app_name` and the JWT issuer `cricket-intelligence` (changing the
+  issuer would log everyone out);
+- historical records.
 
 ## Working rules
 - Inspect the existing repository before making changes.

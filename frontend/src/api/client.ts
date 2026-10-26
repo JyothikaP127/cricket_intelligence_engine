@@ -1,5 +1,5 @@
 /**
- * Central HTTP client for the Cricket Intelligence API.
+ * Central HTTP client for the backend API used by Cricket Atlas.
  *
  * - Base URL: `VITE_API_BASE_URL` (empty = same origin; the Vite dev/preview server proxies
  *   `/api` to FastAPI). Production builds point it at the deployed backend.

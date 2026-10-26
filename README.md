@@ -1,4 +1,8 @@
-# Cricket Intelligence
+# Cricket Atlas
+
+> **Name:** the public website is called **Cricket Atlas**. The project was developed as
+> "Cricket Intelligence", and its technical identifiers keep that name: the repository, the Vercel
+> and Azure resources, the live URLs, package names, database names and the API's own name.
 
 A web application for cricket player comparison, recent-form analysis,
 head-to-head analysis, match exploration, favorites, and an AI assistant.

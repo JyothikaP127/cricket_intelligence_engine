@@ -98,7 +98,7 @@ export default function Layout() {
           >
             <BallLogo />
             <span>
-              Cricket <span className="text-pitch-700">Intelligence</span>
+              Cricket <span className="text-pitch-700">Atlas</span>
             </span>
           </NavLink>
           <button
