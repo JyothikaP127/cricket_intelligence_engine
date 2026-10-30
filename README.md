@@ -282,7 +282,7 @@ runs locally.
 | `/players/{id}/form` | Last N matches in a format, oldest first |
 | `/players/{id}/splits/{by}` | `opponent`, `venue`, `innings`, `year`, `phase` |
 | `/compare?player_a=&player_b=&format=` | Two players under ONE shared set of filters |
-| `/matchups?batter=&bowler=&format=` | Batter v bowler |
+| `/matchups?batter=&bowler=&format=` | Batter v bowler: summary, dismissal breakdown and match-by-match (`from`, `to`, `season`, `opponent`, `venue`, `innings`, `phase`) |
 | `/matches`, `/matches/{id}` | Match search (format, dates, team, venue, season) and scorecards |
 | `/teams`, `/venues`, `/coverage` | IDs for filters; dataset coverage and attribution |
 
@@ -349,7 +349,8 @@ public. Design, configuration and limitations: [docs/security.md](docs/security.
 
 `frontend/` is a React + TypeScript + Vite + Tailwind CSS + Recharts app that calls the
 statistics API; it never calculates or invents statistics. Pages: Home, Players (search and
-profiles with summary, recent form, match history and splits), Compare, Matches (search and
+profiles with summary, recent form, match history and splits), Compare (Player vs Player and
+Batter vs Bowler), Matches (search and
 scorecards), Coverage & About, and the account pages (Log in, Register, Account, Favourites,
 Saved comparisons).
 

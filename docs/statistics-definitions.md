@@ -199,10 +199,51 @@ batting and bowling innings; an empty batting list means "did not bat", not a sc
 **Head-to-head (v a team)**: the player's batting and bowling against that team (with the
 opponent rules above), plus, separately, their team's results in those matches.
 
-**Batter v bowler**: deliveries from that bowler to that batter in regular innings: runs, balls
-faced (no wides), fours, sixes, dots, innings in which they met, and dismissals of the batter
-**credited to that bowler** (a run out off the bowler's delivery does not count). Average and strike
-rate follow §4 and are `null` with zero denominators.
+**Batter v bowler**: see §9a.
+
+## 9a. Batter v bowler
+
+The deliveries counted are those **bowled by the bowler while the batter was on strike**
+(`deliveries.batter_id` = batter and `bowler_id` = bowler) in one format, in regular innings.
+Every figure uses the same delivery rules as §4–§6 (`Ball.faced`, `Ball.is_legal`,
+`Ball.bowler_runs`, `is_credited_to_bowler`); there is no separate scoring implementation.
+
+| Statistic | Definition |
+|---|---|
+| Runs (batter) | Σ `runs.batter` (includes runs off the bat from a no-ball; byes, leg-byes, wides and penalties are not the batter's) |
+| Balls faced | Those deliveries excluding wides (no-balls count) |
+| Strike rate | 100 × runs ÷ balls faced; `null` with no balls faced |
+| Fours / sixes | As §4 (`non_boundary` 4s and 6s excluded; boundaries off a no-ball count) |
+| Dots (batter) | Balls faced with no run off the bat (a bye or leg-bye ball is a batter dot); dot-ball % = 100 × dots ÷ balls faced |
+| Deliveries (bowler) | All of them, including wides and no-balls |
+| Legal balls / overs | Neither wide nor no-ball; overs = legal balls as `overs.balls` |
+| Runs conceded | `runs.batter` + `wides` + `noballs` (a wide that went for four counts 5). Byes, leg-byes and penalty runs are **not** charged and are reported separately as `extras_not_charged` |
+| Wickets / dismissals | Dismissals **of this batter** on these deliveries whose kind is credited to the bowler (§3: bowled, caught, caught and bowled, lbw, stumped, hit wicket; stumped and hit wicket also off a wide). The bowler's wickets and the batter's dismissals are the same number |
+| Not-credited dismissals | Other dismissals of the batter on these deliveries (run out, obstructing the field, …) are listed by kind but are **not** wickets and are not in any average. Retired hurt / retired not out are not dismissals. A non-striker run out is not part of the matchup |
+| Batting average | Runs ÷ credited dismissals; `null` with none |
+| Economy | Runs conceded ÷ (legal balls ÷ balls per over); `null` with no legal balls |
+| Bowling average | Runs conceded ÷ wickets; `null` with no wickets |
+| Bowling strike rate | Legal balls ÷ wickets; `null` with no wickets |
+| Dots (bowler) | Legal balls with no runs charged to the bowler (§5) |
+| Matches / innings | Matches / innings with at least one delivery from the bowler to the batter (a wide counts) |
+
+Batting average and bowling average differ when wides or no-balls were bowled to the batter (the
+batter is not credited with them; the bowler is charged). Identity checked in the tests: runs
+conceded + byes + leg-byes + penalty runs = Σ `runs.total` on these deliveries.
+
+- **Super overs** are excluded, as everywhere (§1); the number of super-over deliveries between
+  the two is reported (`super_over_deliveries_excluded`) so the exclusion is visible.
+- **Formats** are never combined: one format per request and no "all formats" option, so IPL is
+  never added to international figures.
+- **Filters**: dates/season, venue and innings as §9; `opponent` is the batter's opponent, i.e.
+  the bowling side (as for batting statistics); `phase` uses the §9 over ranges (ODI, T20I, IPL).
+- **Match by match**: the same figures per match and per innings (Tests can have two innings in a
+  match). Per-innings figures sum to the match, and matches to the total.
+- **No meetings**: zero counts, `null` rates and an empty match list, never invented values.
+- Verified in `backend/tests/test_matchup.py`: all 904 batter/bowler pairs in the 24 fixture
+  matches (all four formats) are re-counted from the raw Cricsheet JSON and must agree exactly;
+  `test_stats_engine.py` covers wides, no-balls, byes, leg-byes, penalty runs, non-boundary fours,
+  credited and non-credited dismissals, super overs and phases with hand-built deliveries.
 
 ## 10. Abandoned, incomplete and unusual matches
 

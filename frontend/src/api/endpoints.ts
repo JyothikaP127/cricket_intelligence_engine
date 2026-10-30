@@ -38,6 +38,10 @@ export type SplitRow = S["SplitRowOut"];
 export type ComparisonResponse = S["ComparisonResponse"];
 export type ComparisonSide = S["ComparisonSideOut"];
 export type MatchupResponse = S["MatchupResponse"];
+export type MatchupBatting = S["MatchupBatting"];
+export type MatchupBowling = S["MatchupBowling"];
+export type MatchupDismissals = S["MatchupDismissals"];
+export type MatchupMatch = S["MatchupMatchOut"];
 export type MatchListResponse = S["MatchListResponse"];
 export type MatchListItem = S["MatchListItem"];
 export type MatchDetailResponse = S["MatchDetailResponse"];
@@ -146,12 +150,13 @@ export const api = {
       signal,
     ),
 
+  /** Batter v bowler in one format (IPL is never combined with international matches). */
   matchup: (
     batter: string,
     bowler: string,
-    params: { format: ApiFormat; from?: string; to?: string },
+    filters: StatsFilters & { format: ApiFormat; phase?: Phase },
     signal?: Signal,
-  ) => apiGet<MatchupResponse>("/matchups", { batter, bowler, ...params }, signal),
+  ) => apiGet<MatchupResponse>("/matchups", { batter, bowler, ...filters }, signal),
 
   matches: (
     filters: {

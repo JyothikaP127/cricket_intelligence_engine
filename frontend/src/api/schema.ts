@@ -246,8 +246,22 @@ export interface paths {
     };
     /**
      * Batter v bowler
-     * @description Every delivery from `bowler` to `batter` in one format (regular innings). Dismissals
-     *     count only when credited to the bowler (a run out off their delivery does not).
+     * @description Batter v bowler: every delivery `bowler` bowled to `batter` while the batter was on strike, in
+     *     **one** format (`test`, `odi`, `t20i` or `ipl`; there is no combined option, so IPL is never
+     *     mixed with international matches). Super-over deliveries are never counted.
+     *
+     *     - `batting`: runs off the bat, balls faced (wides excluded), strike rate, 4s, 6s, dots.
+     *     - `bowling`: runs conceded (off the bat + wides + no-balls; byes, leg-byes and penalty runs are
+     *       listed in `extras_not_charged`), legal balls, overs, economy, wickets, average, strike rate.
+     *     - `dismissals`: only dismissals credited to the bowler count (bowled, caught, caught and bowled,
+     *       lbw, stumped, hit wicket). Other dismissals of the batter on these deliveries (e.g. run out)
+     *       are listed in `not_credited` and are not wickets.
+     *     - `matches`: the same figures for each match (and each innings), newest first.
+     *
+     *     Filters: `from`/`to` (match start date) or `season` (IPL only), `opponent` (the batter's
+     *     opponent, i.e. the bowler's team), `venue`, `innings` and `phase` (ODI, T20I and IPL). Rates
+     *     are `null` when undefined. Two players who never met get zero counts, `null` rates and an empty
+     *     `matches` list.
      */
     get: operations["matchup_api_v1_matchups_get"];
     put?: never;
@@ -1304,14 +1318,221 @@ export interface components {
       team_result: string;
       venue: components["schemas"]["VenueRef"] | null;
     };
+    /**
+     * MatchupBatting
+     * @description The batter's scoring off this bowler (batting rules).
+     */
+    MatchupBatting: {
+      /**
+       * Average
+       * @description Runs / dismissals credited to this bowler
+       */
+      average: number | null;
+      /**
+       * Balls Faced
+       * @description Deliveries faced, excluding wides
+       */
+      balls_faced: number;
+      /** Dot Ball Percentage */
+      dot_ball_percentage: number | null;
+      /**
+       * Dots
+       * @description Balls faced with no runs off the bat
+       */
+      dots: number;
+      /** Fours */
+      fours: number;
+      /**
+       * Runs
+       * @description Runs off the bat (byes, leg-byes and extras excluded)
+       */
+      runs: number;
+      /** Sixes */
+      sixes: number;
+      /**
+       * Strike Rate
+       * @description 100 * runs / balls faced
+       */
+      strike_rate: number | null;
+    };
+    /**
+     * MatchupBowling
+     * @description The bowler's figures against this batter (bowling rules).
+     */
+    MatchupBowling: {
+      /**
+       * Average
+       * @description Runs conceded / wickets; null with no wickets
+       */
+      average: number | null;
+      /**
+       * Deliveries
+       * @description All deliveries, including wides and no-balls
+       */
+      deliveries: number;
+      /** Dot Ball Percentage */
+      dot_ball_percentage: number | null;
+      /**
+       * Dots
+       * @description Legal balls with no runs charged to the bowler
+       */
+      dots: number;
+      /**
+       * Economy
+       * @description Runs conceded per over (legal balls)
+       */
+      economy: number | null;
+      extras_not_charged: components["schemas"]["MatchupExtras"];
+      /** Legal Balls */
+      legal_balls: number;
+      /**
+       * Noballs
+       * @description No-ball deliveries
+       */
+      noballs: number;
+      /**
+       * Overs
+       * @description Legal balls as overs.balls
+       */
+      overs: string;
+      /**
+       * Runs Conceded
+       * @description Runs off the bat + wides + no-balls
+       */
+      runs_conceded: number;
+      /**
+       * Strike Rate
+       * @description Legal balls / wickets; null with no wickets
+       */
+      strike_rate: number | null;
+      /**
+       * Wickets
+       * @description Dismissals of this batter credited to the bowler
+       */
+      wickets: number;
+      /**
+       * Wides
+       * @description Wide deliveries
+       */
+      wides: number;
+    };
+    /** MatchupDismissals */
+    MatchupDismissals: {
+      /**
+       * By Kind
+       * @description Credited dismissals by kind (bowled, caught, caught and bowled, lbw, stumped, hit wicket)
+       */
+      by_kind: {
+        [key: string]: number;
+      };
+      /**
+       * Credited To Bowler
+       * @description Times the bowler dismissed the batter
+       */
+      credited_to_bowler: number;
+      /**
+       * Not Credited
+       * @description Other dismissals of the batter on these deliveries (e.g. run out). They are NOT the bowler's wickets and are not in any total above.
+       */
+      not_credited: {
+        [key: string]: number;
+      };
+    };
+    /**
+     * MatchupExtras
+     * @description Runs on these deliveries that are NOT charged to the bowler or credited to the batter.
+     */
+    MatchupExtras: {
+      /** Byes */
+      byes: number;
+      /** Legbyes */
+      legbyes: number;
+      /** Penalty Runs */
+      penalty_runs: number;
+    };
+    /** MatchupInningsOut */
+    MatchupInningsOut: {
+      batting: components["schemas"]["MatchupBatting"];
+      bowling: components["schemas"]["MatchupBowling"];
+      dismissals: components["schemas"]["MatchupDismissals"];
+      /** Innings Number */
+      innings_number: number;
+    };
+    /** MatchupMatchOut */
+    MatchupMatchOut: {
+      batting: components["schemas"]["MatchupBatting"];
+      /** @description The batter's team */
+      batting_team: components["schemas"]["TeamRef"];
+      bowling: components["schemas"]["MatchupBowling"];
+      /** @description The bowler's team */
+      bowling_team: components["schemas"]["TeamRef"];
+      dismissals: components["schemas"]["MatchupDismissals"];
+      /** Format */
+      format: string;
+      /** Innings */
+      innings: components["schemas"]["MatchupInningsOut"][];
+      /**
+       * Match Id
+       * @description Cricsheet match ID
+       */
+      match_id: string;
+      /**
+       * Start Date
+       * Format: date
+       */
+      start_date: string;
+      venue: components["schemas"]["VenueRef"] | null;
+    };
     /** MatchupResponse */
     MatchupResponse: {
       batter: components["schemas"]["PlayerRef"];
+      /** @description Verified photo, if any */
+      batter_photo?: components["schemas"]["PlayerPhoto"] | null;
+      batting: components["schemas"]["MatchupBatting"];
       bowler: components["schemas"]["PlayerRef"];
+      /** @description Verified photo, if any */
+      bowler_photo?: components["schemas"]["PlayerPhoto"] | null;
+      bowling: components["schemas"]["MatchupBowling"];
       coverage: components["schemas"]["Coverage"];
+      dismissals: components["schemas"]["MatchupDismissals"];
       filters: components["schemas"]["AppliedFilters"];
+      /**
+       * Matches
+       * @description Every match they met in, newest first
+       */
+      matches: components["schemas"]["MatchupMatchOut"][];
+      /** Notes */
+      notes: string[];
+      sample: components["schemas"]["MatchupSample"];
       source: components["schemas"]["DataSource"];
+      /** @description Compact summary (kept for compatibility) */
       stats: components["schemas"]["MatchupStats"];
+    };
+    /** MatchupSample */
+    MatchupSample: {
+      /** Balls Faced */
+      balls_faced: number;
+      /** Deliveries */
+      deliveries: number;
+      /** First Match Date */
+      first_match_date: string | null;
+      /**
+       * Innings
+       * @description Innings in which the bowler bowled to the batter
+       */
+      innings: number;
+      /** Last Match Date */
+      last_match_date: string | null;
+      /**
+       * Matches
+       * @description Matches in which the bowler bowled to the batter
+       */
+      matches: number;
+      /**
+       * Super Over Deliveries Excluded
+       * @description Deliveries between the two in super overs (never counted)
+       */
+      super_over_deliveries_excluded: number;
     };
     /** MatchupStats */
     MatchupStats: {
@@ -2722,16 +2943,22 @@ export interface operations {
         batter: string;
         /** @description Cricsheet person ID */
         bowler: string;
+        /** @description ODI/T20I/IPL phase */
+        phase?: components["schemas"]["Phase"] | null;
         /** @description test, odi, t20i or ipl (IPL is never mixed into international statistics) */
-        format: components["schemas"]["FormatName"];
+        format?: components["schemas"]["FormatName"] | null;
         /** @description Earliest match start date (YYYY-MM-DD), inclusive */
         from?: string | null;
         /** @description Latest match start date (YYYY-MM-DD), inclusive */
         to?: string | null;
+        /** @description Opponent team ID */
+        opponent?: number | null;
         /** @description Venue ID (see /venues) */
         venue?: number | null;
         /** @description Innings of the match (1-4) */
         innings?: number | null;
+        /** @description IPL season (the year it was played, e.g. 2020); only with format=ipl */
+        season?: number | null;
       };
       header?: never;
       path?: never;

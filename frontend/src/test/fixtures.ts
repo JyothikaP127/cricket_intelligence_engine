@@ -8,6 +8,8 @@ import type {
   DataSource,
   FieldingStats,
   InningsScorecard,
+  MatchupMatch,
+  MatchupResponse,
   PlayerProfileResponse,
   PlayerStatsResponse,
   SimilarPlayersResponse,
@@ -367,6 +369,114 @@ export function similarResponse(
     interpretation: "Similarity is not a prediction of future performance.",
     features_built_at: "2026-10-17T10:00:00Z",
     features_stale: false,
+    coverage,
+    source,
+    ...overrides,
+  };
+}
+
+// --- batter v bowler (MOCK; figures shaped like V Kohli v K Rabada, Test 1387604) -----------------
+
+type MatchupFigures = Pick<MatchupMatch, "batting" | "bowling" | "dismissals">;
+
+export function matchupFigures(
+  runs: number,
+  balls: number,
+  overrides: Partial<{ wickets: number; byKind: Record<string, number> }> = {},
+): MatchupFigures {
+  const wickets = overrides.wickets ?? 0;
+  return {
+    batting: {
+      runs,
+      balls_faced: balls,
+      strike_rate: balls ? (100 * runs) / balls : null,
+      fours: 1,
+      sixes: 0,
+      dots: Math.max(balls - 4, 0),
+      dot_ball_percentage: balls ? (100 * Math.max(balls - 4, 0)) / balls : null,
+      average: wickets ? runs / wickets : null,
+    },
+    bowling: {
+      deliveries: balls,
+      legal_balls: balls,
+      overs: `${Math.floor(balls / 6)}.${balls % 6}`,
+      runs_conceded: runs,
+      wickets,
+      economy: balls ? (runs / balls) * 6 : null,
+      average: wickets ? runs / wickets : null,
+      strike_rate: wickets ? balls / wickets : null,
+      wides: 0,
+      noballs: 0,
+      dots: Math.max(balls - 4, 0),
+      dot_ball_percentage: balls ? (100 * Math.max(balls - 4, 0)) / balls : null,
+      extras_not_charged: { byes: 0, legbyes: 0, penalty_runs: 0 },
+    },
+    dismissals: {
+      credited_to_bowler: wickets,
+      by_kind: overrides.byKind ?? {},
+      not_credited: {},
+    },
+  };
+}
+
+export function matchupResponse(overrides: Partial<MatchupResponse> = {}): MatchupResponse {
+  const total = matchupFigures(25, 29, { wickets: 1, byKind: { caught: 1 } });
+  return {
+    batter: { id: "ba607b88", name: "V Kohli" },
+    bowler: { id: "e62dd25d", name: "K Rabada" },
+    batter_photo: null,
+    bowler_photo: null,
+    filters: {
+      format: "test",
+      combined: false,
+      from: null,
+      to: null,
+      opponent: null,
+      venue: null,
+      innings: null,
+      phase: null,
+      date_rule: "match start date, inclusive",
+    },
+    stats: {
+      innings: 2,
+      balls_faced: 29,
+      runs: 25,
+      dismissals: 1,
+      fours: 1,
+      sixes: 0,
+      dots: 25,
+      average: 25,
+      strike_rate: (100 * 25) / 29,
+    },
+    sample: {
+      matches: 1,
+      innings: 2,
+      balls_faced: 29,
+      deliveries: 29,
+      first_match_date: "2024-01-03",
+      last_match_date: "2024-01-03",
+      super_over_deliveries_excluded: 0,
+    },
+    ...total,
+    matches: [
+      {
+        match_id: "1387604",
+        format: "test",
+        start_date: "2024-01-03",
+        batting_team: { id: 13, name: "India" },
+        bowling_team: { id: 7, name: "South Africa" },
+        venue: { id: 3, name: "Newlands, Cape Town", city: "Cape Town" },
+        ...total,
+        innings: [
+          {
+            innings_number: 2,
+            ...matchupFigures(18, 23, { wickets: 1, byKind: { caught: 1 } }),
+          },
+          { innings_number: 4, ...matchupFigures(7, 6) },
+        ],
+      },
+    ],
+    notes: ["Small sample: V Kohli v K Rabada covers 29 balls faced."],
     coverage,
     source,
     ...overrides,

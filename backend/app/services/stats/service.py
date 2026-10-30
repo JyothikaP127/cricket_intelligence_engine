@@ -285,12 +285,24 @@ class StatsService:
             stats.team_record,
         )
 
-    def matchup(self, batter_id: str, bowler_id: str, flt: StatsFilter) -> Matchup:
+    def matchup(
+        self, batter_id: str, bowler_id: str, flt: StatsFilter, phase: str | None = None
+    ) -> Matchup:
+        """Batter v bowler in ONE format. Only the deliveries between the two are loaded (found
+        through the batter and bowler indexes). ``flt.opponent_id`` is the batter's opponent,
+        i.e. the bowling side (as for batting statistics)."""
+        if flt.combine_formats:
+            raise ValueError("batter v bowler requires a single format")
+        if phase is not None and flt.format == MatchFormat.TEST:
+            raise ValueError("phase filters are only defined for ODI, T20I and IPL")
+        if batter_id == bowler_id:
+            raise ValueError("batter and bowler must be different players")
         self._person_name(batter_id)
         self._person_name(bowler_id)
-        return matchup(
-            repo.matchup_balls(self.conn, batter_id, bowler_id, flt), batter_id, bowler_id
-        )
+        balls = repo.matchup_balls(self.conn, batter_id, bowler_id, flt)
+        if flt.opponent_id is not None:
+            balls = [b for b in balls if b.innings.bowling_team_id == flt.opponent_id]
+        return matchup(balls, batter_id, bowler_id, phase)
 
     def match_history(
         self,

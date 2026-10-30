@@ -165,7 +165,7 @@ A player below the minimum sample gets `200` with `eligible: false`, `reasons`, 
 | Endpoint | Purpose |
 |---|---|
 | `GET /compare?player_a=&player_b=&format=` | Two players under one shared set of filters |
-| `GET /matchups?batter=&bowler=&format=` | Batter v bowler |
+| `GET /matchups?batter=&bowler=&format=` | Batter v bowler (summary + match-by-match) |
 
 **Comparison contract (shared filters).**
 - `format` (required, single format; `ipl` for IPL comparisons), `from`, `to`, `season` (IPL
@@ -194,9 +194,42 @@ GET /api/v1/compare?player_a=ba607b88&player_b=a343262c&format=odi&from=2023-01-
    "notes": [], "coverage": {…}, "source": {…}}
 ```
 
-**Matchups** — `batter`, `bowler`, `format` (required), optional `from`, `to`, `venue`,
-`innings`. Counts deliveries from that bowler to that batter in regular innings (`balls_faced`
-excludes wides); `dismissals` counts only dismissals credited to the bowler.
+**Matchups (batter v bowler)** — every delivery `bowler` bowled to `batter` while the batter was
+on strike, in **one** format. Definitions: [statistics-definitions.md §9a](statistics-definitions.md#9a-batter-v-bowler).
+
+- Parameters: `batter`, `bowler` (8-hex Cricsheet IDs; pattern-checked → 422 `validation_error`,
+  unknown → 404 `player_not_found`, the same player twice → 422 `same_player`), `format` (`test`,
+  `odi`, `t20i` or `ipl`; missing → 422 `format_required`), optional `from`/`to` (match start
+  date) **or** `season` (IPL only), `opponent` (the batter's opponent = the bowler's team),
+  `venue`, `innings` (1-4) and `phase` (`powerplay`/`middle`/`death`; not for Tests → 422
+  `phase_not_available`). Unknown or repeated parameters are rejected (422), as everywhere.
+- **No combined option.** There is no `all`/`combined` value, so IPL deliveries can never be added
+  to international ones; `format=t20i` uses T20 internationals only.
+- Response: `batter`, `bowler` and their verified photos (`batter_photo`, `bowler_photo`, or
+  `null`), echoed `filters`, `sample` (matches, innings, balls faced, deliveries, first/last date,
+  `super_over_deliveries_excluded`), `batting` (runs off the bat, balls faced, strike rate, 4s, 6s,
+  dots, dot-ball %, average), `bowling` (deliveries, legal balls, overs, runs conceded, wickets,
+  economy, average, strike rate, wides, no-balls, dots, dot-ball %, and `extras_not_charged`:
+  byes, leg-byes, penalty runs), `dismissals` (`credited_to_bowler`, `by_kind`, and
+  `not_credited`, e.g. run outs, which are never wickets), `matches` (the same figures per match
+  and per innings, newest first, with teams and venue), `notes` (no meetings, small sample under
+  30 balls, excluded super-over balls, non-credited dismissals), `coverage` and `source`.
+- `stats` is the earlier compact summary, unchanged and kept for compatibility.
+- Two players who never met get `200` with zero counts, `null` rates, `matches: []` and a note.
+- Performance: only the deliveries between the two players are read. PostgreSQL combines the
+  existing `ix_deliveries_batter_id` and `ix_deliveries_bowler_id` indexes (BitmapAnd), so the
+  delivery query takes 2–5 ms even for Kohli v Anderson (43k and 49k rows on each index); no new
+  index was needed. A request issues at most 13 queries whatever the number of matches.
+
+```http
+GET /api/v1/matchups?batter=ba607b88&bowler=d12143bf&format=test
+→ {"batter": {"name": "V Kohli"}, "bowler": {"name": "JM Anderson"},
+   "sample": {"matches": 23, "innings": 36, "balls_faced": 710, …},
+   "batting": {"runs": 305, "balls_faced": 710, "strike_rate": 42.96, "fours": 39, …},
+   "bowling": {"overs": "118.2", "runs_conceded": 305, "wickets": 7, "economy": 2.58, …},
+   "dismissals": {"credited_to_bowler": 7, "by_kind": {"caught": 7}, "not_credited": {}},
+   "matches": [{"match_id": "1320741", "start_date": "2022-07-01", "innings": […], …}, …]}
+```
 
 ### Matches, teams, venues, coverage
 
@@ -282,6 +315,7 @@ the default 128 MB `shared_buffers`, Windows laptop under memory pressure), warm
 | `/stats?format=test` for the longest Test career (Root, 169 Tests) | ~2.3 s |
 | `/stats?format=odi` for Kohli (314 ODIs) | ~2.5 s |
 | `/compare` Root v Kohli (Tests, no date filter) | ~3.6 s |
+| `/matchups` (Kohli v Anderson Tests, Root v Ashwin Tests, Kohli v Bumrah IPL, …; 2026-10-31) | 0.1–0.5 s |
 | `/stats` all three formats for Root | ~5.2 s |
 
 The 2023+ database answered the heaviest requests in 0.5–1.3 s. With full careers a player can

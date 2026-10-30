@@ -355,11 +355,102 @@ class MatchupStats(ApiModel):
     strike_rate: float | None
 
 
+class MatchupBatting(ApiModel):
+    """The batter's scoring off this bowler (batting rules)."""
+
+    runs: int = Field(description="Runs off the bat (byes, leg-byes and extras excluded)")
+    balls_faced: int = Field(description="Deliveries faced, excluding wides")
+    strike_rate: float | None = Field(description="100 * runs / balls faced")
+    fours: int
+    sixes: int
+    dots: int = Field(description="Balls faced with no runs off the bat")
+    dot_ball_percentage: float | None
+    average: float | None = Field(description="Runs / dismissals credited to this bowler")
+
+
+class MatchupExtras(ApiModel):
+    """Runs on these deliveries that are NOT charged to the bowler or credited to the batter."""
+
+    byes: int
+    legbyes: int
+    penalty_runs: int
+
+
+class MatchupBowling(ApiModel):
+    """The bowler's figures against this batter (bowling rules)."""
+
+    deliveries: int = Field(description="All deliveries, including wides and no-balls")
+    legal_balls: int
+    overs: str = Field(description="Legal balls as overs.balls")
+    runs_conceded: int = Field(description="Runs off the bat + wides + no-balls")
+    wickets: int = Field(description="Dismissals of this batter credited to the bowler")
+    economy: float | None = Field(description="Runs conceded per over (legal balls)")
+    average: float | None = Field(description="Runs conceded / wickets; null with no wickets")
+    strike_rate: float | None = Field(description="Legal balls / wickets; null with no wickets")
+    wides: int = Field(description="Wide deliveries")
+    noballs: int = Field(description="No-ball deliveries")
+    dots: int = Field(description="Legal balls with no runs charged to the bowler")
+    dot_ball_percentage: float | None
+    extras_not_charged: MatchupExtras
+
+
+class MatchupDismissals(ApiModel):
+    credited_to_bowler: int = Field(description="Times the bowler dismissed the batter")
+    by_kind: dict[str, int] = Field(
+        description="Credited dismissals by kind (bowled, caught, caught and bowled, lbw, "
+        "stumped, hit wicket)"
+    )
+    not_credited: dict[str, int] = Field(
+        description="Other dismissals of the batter on these deliveries (e.g. run out). They "
+        "are NOT the bowler's wickets and are not in any total above."
+    )
+
+
+class MatchupSample(ApiModel):
+    matches: int = Field(description="Matches in which the bowler bowled to the batter")
+    innings: int = Field(description="Innings in which the bowler bowled to the batter")
+    balls_faced: int
+    deliveries: int
+    first_match_date: date | None
+    last_match_date: date | None
+    super_over_deliveries_excluded: int = Field(
+        description="Deliveries between the two in super overs (never counted)"
+    )
+
+
+class MatchupInningsOut(ApiModel):
+    innings_number: int
+    batting: MatchupBatting
+    bowling: MatchupBowling
+    dismissals: MatchupDismissals
+
+
+class MatchupMatchOut(ApiModel):
+    match_id: str = Field(description="Cricsheet match ID")
+    format: str
+    start_date: date
+    batting_team: TeamRef = Field(description="The batter's team")
+    bowling_team: TeamRef = Field(description="The bowler's team")
+    venue: VenueRef | None
+    batting: MatchupBatting
+    bowling: MatchupBowling
+    dismissals: MatchupDismissals
+    innings: list[MatchupInningsOut]
+
+
 class MatchupResponse(ApiModel):
     batter: PlayerRef
     bowler: PlayerRef
+    batter_photo: PlayerPhoto | None = Field(default=None, description="Verified photo, if any")
+    bowler_photo: PlayerPhoto | None = Field(default=None, description="Verified photo, if any")
     filters: AppliedFilters
-    stats: MatchupStats
+    stats: MatchupStats = Field(description="Compact summary (kept for compatibility)")
+    sample: MatchupSample
+    batting: MatchupBatting
+    bowling: MatchupBowling
+    dismissals: MatchupDismissals
+    matches: list[MatchupMatchOut] = Field(description="Every match they met in, newest first")
+    notes: list[str]
     coverage: Coverage
     source: DataSource
 

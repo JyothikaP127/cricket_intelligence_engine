@@ -491,6 +491,114 @@ def test_batter_v_bowler_matchup() -> None:
     assert none.balls_faced == 0 and none.average is None and none.strike_rate is None
 
 
+def test_matchup_extras_batter_runs_v_bowler_runs() -> None:
+    """Wides, no-balls, byes, leg-byes and penalty runs on deliveries from X to A."""
+    o = Over(innings())
+    o.ball(0, 4)  # 1 four
+    o.ball(0, wides=1)  # 2 wide
+    o.ball(0, wides=5)  # 3 wide that went for four more
+    o.ball(0, 1, noballs=1)  # 4 no-ball, 1 off the bat
+    o.ball(0, noballs=1, byes=2)  # 5 no-ball, 2 byes
+    o.ball(0, byes=1)  # 6 bye
+    o.ball(0, legbyes=4)  # 7 four leg-byes (not a four for the batter)
+    o.ball(1, penalty=5)  # 8 penalty runs on a dot
+    o.ball(1, 4, non_boundary=True)  # 9 four all run (not a boundary)
+    o.ball(1)  # 10 dot
+    o.ball(1, 6, bowler="Y")  # another bowler: excluded
+    o.ball(1, 2, batter="B", non_striker="A")  # B on strike: excluded
+
+    m = matchup(o.balls, "A", "X")
+    # Batter: off the bat only; balls faced exclude the two wides.
+    assert (m.runs, m.balls_faced, m.fours, m.sixes) == (9, 8, 1, 0)
+    assert m.dots == 5  # balls 5, 6, 7, 8, 10
+    assert m.strike_rate == pytest.approx(100 * 9 / 8)
+    assert m.dot_ball_percentage == pytest.approx(100 * 5 / 8)
+    # Bowler: 10 deliveries, 6 legal; charged 9 off the bat + 6 wides + 2 no-balls.
+    assert (m.deliveries, m.legal_balls, m.overs) == (10, 6, "1.0")
+    assert (m.runs_conceded, m.wides, m.noballs) == (17, 2, 2)
+    assert m.bowler_dots == 4  # balls 6, 7, 8, 10 (byes/leg-byes/penalties are not charged)
+    assert (m.byes, m.legbyes, m.penalty_runs) == (3, 4, 5)
+    assert m.economy == pytest.approx(17.0)
+    assert m.bowler_dot_ball_percentage == pytest.approx(100 * 4 / 6)
+    # No dismissals: averages and the bowling strike rate are undefined, not zero.
+    assert m.dismissals == 0 and m.average is None
+    assert m.bowling_average is None and m.bowling_strike_rate is None
+    # Identity: bowler runs + uncharged extras = every run scored on these deliveries.
+    own = [b for b in o.balls if b.batter_id == "A" and b.bowler_id == "X"]
+    assert m.runs_conceded + m.byes + m.legbyes + m.penalty_runs == sum(b.runs_total for b in own)
+
+
+def test_matchup_dismissals_credited_and_not_credited() -> None:
+    m1_inn1 = Over(innings(1, 1, fmt="TEST", day=date(2024, 1, 1), number=1))
+    m1_inn1.ball(0, 2)
+    m1_inn1.ball(0, wides=1, wickets=(out("stumped", "A", "K"),))  # credited, off a wide
+    m1_inn3 = Over(innings(3, 1, fmt="TEST", day=date(2024, 1, 1), number=3))
+    m1_inn3.ball(0, wickets=(out("run out", "B", "F"),))  # non-striker run out: not A's
+    m1_inn3.ball(0, wickets=(out("run out", "A", "F"),))  # A out, not credited to X
+    m2_inn1 = Over(innings(4, 2, fmt="TEST", day=date(2024, 2, 1), number=1))
+    m2_inn1.ball(0, wickets=(out("retired hurt", "A"),))  # not a dismissal at all
+    m2_inn1.ball(0, wickets=(out("caught", "A", "F"),))
+    m2_inn2 = Over(innings(5, 2, fmt="TEST", day=date(2024, 2, 1), number=2))
+    m2_inn2.ball(0, bowler="Y", wickets=(out("bowled", "A"),))  # another bowler's wicket
+    m2_inn2.ball(1, wickets=(out("hit wicket", "A"),))
+    sup = Over(innings(6, 2, fmt="TEST", day=date(2024, 2, 1), number=3, is_super_over=True))
+    sup.ball(0, 6)
+    sup.ball(0, wickets=(out("bowled", "A"),))
+    balls = [*m1_inn1.balls, *m1_inn3.balls, *m2_inn1.balls, *m2_inn2.balls, *sup.balls]
+
+    m = matchup(balls, "A", "X")
+    assert m.dismissals == 3
+    assert m.dismissal_kinds == {"stumped": 1, "caught": 1, "hit wicket": 1}
+    assert m.other_dismissals == {"run out": 1}
+    assert (m.deliveries, m.balls_faced, m.legal_balls, m.runs, m.runs_conceded) == (7, 6, 6, 2, 3)
+    assert m.average == pytest.approx(2 / 3)
+    assert m.bowling_average == pytest.approx(1.0) and m.bowling_strike_rate == pytest.approx(2.0)
+    # Super-over deliveries (a six and a bowled) are never counted.
+    assert m.super_over_deliveries_excluded == 2
+    assert (m.matches, m.innings) == (2, 4)
+    assert (m.first_match_date, m.last_match_date) == (date(2024, 1, 1), date(2024, 2, 1))
+
+    first, second = m.by_match
+    assert [line.innings.innings_number for line in first.innings] == [1, 3]
+    assert (first.runs, first.deliveries, first.dismissals) == (2, 4, 1)
+    assert first.other_dismissals == {"run out": 1} and first.dismissal_kinds == {"stumped": 1}
+    assert first.innings[0].dismissal_kinds == {"stumped": 1}
+    assert first.innings[1].other_dismissals == {"run out": 1}
+    assert first.innings[1].dismissals == 0 and first.innings[1].bowling_average is None
+    assert (first.batting_team_id, first.bowling_team_id, first.format) == (1, 2, "TEST")
+    assert [line.innings.innings_number for line in second.innings] == [1, 2]
+    assert second.dismissal_kinds == {"caught": 1, "hit wicket": 1}
+    # Totals equal the sum of the per-match lines, which equal the sum of their innings.
+    assert sum(x.deliveries for x in m.by_match) == m.deliveries
+    assert all(x.deliveries == sum(i.deliveries for i in x.innings) for x in m.by_match)
+
+
+def test_matchup_phase_and_empty() -> None:
+    o = Over(innings(fmt="T20I"))
+    o.ball(0, 4)  # powerplay
+    o.ball(10, 1)  # middle
+    o.ball(18, 6)  # death
+    total = matchup(o.balls, "A", "X")
+    by_phase = {p: matchup(o.balls, "A", "X", p) for p in ("powerplay", "middle", "death")}
+    assert [by_phase[p].runs for p in ("powerplay", "middle", "death")] == [4, 1, 6]
+    assert by_phase["death"].sixes == 1 and by_phase["death"].fours == 0
+    assert sum(x.balls_faced for x in by_phase.values()) == total.balls_faced == 3
+
+    empty = matchup([], "A", "X")
+    assert (empty.deliveries, empty.matches, empty.innings, empty.by_match) == (0, 0, 0, [])
+    assert empty.first_match_date is None and empty.overs == "0.0"
+    for rate in (
+        empty.average,
+        empty.strike_rate,
+        empty.dot_ball_percentage,
+        empty.economy,
+        empty.bowling_average,
+        empty.bowling_strike_rate,
+        empty.bowler_dot_ball_percentage,
+    ):
+        assert rate is None
+
+
 def test_date_window_and_filter_validation() -> None:
     assert within(date(2024, 1, 1), date(2024, 1, 1), date(2024, 1, 1))
     assert not within(date(2023, 12, 31), date(2024, 1, 1), None)

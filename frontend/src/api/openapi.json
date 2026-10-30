@@ -2356,25 +2356,408 @@
         "title": "MatchPerformanceOut",
         "type": "object"
       },
+      "MatchupBatting": {
+        "description": "The batter's scoring off this bowler (batting rules).",
+        "properties": {
+          "average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Runs / dismissals credited to this bowler",
+            "title": "Average"
+          },
+          "balls_faced": {
+            "description": "Deliveries faced, excluding wides",
+            "title": "Balls Faced",
+            "type": "integer"
+          },
+          "dot_ball_percentage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dot Ball Percentage"
+          },
+          "dots": {
+            "description": "Balls faced with no runs off the bat",
+            "title": "Dots",
+            "type": "integer"
+          },
+          "fours": {
+            "title": "Fours",
+            "type": "integer"
+          },
+          "runs": {
+            "description": "Runs off the bat (byes, leg-byes and extras excluded)",
+            "title": "Runs",
+            "type": "integer"
+          },
+          "sixes": {
+            "title": "Sixes",
+            "type": "integer"
+          },
+          "strike_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "100 * runs / balls faced",
+            "title": "Strike Rate"
+          }
+        },
+        "required": [
+          "runs",
+          "balls_faced",
+          "strike_rate",
+          "fours",
+          "sixes",
+          "dots",
+          "dot_ball_percentage",
+          "average"
+        ],
+        "title": "MatchupBatting",
+        "type": "object"
+      },
+      "MatchupBowling": {
+        "description": "The bowler's figures against this batter (bowling rules).",
+        "properties": {
+          "average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Runs conceded / wickets; null with no wickets",
+            "title": "Average"
+          },
+          "deliveries": {
+            "description": "All deliveries, including wides and no-balls",
+            "title": "Deliveries",
+            "type": "integer"
+          },
+          "dot_ball_percentage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dot Ball Percentage"
+          },
+          "dots": {
+            "description": "Legal balls with no runs charged to the bowler",
+            "title": "Dots",
+            "type": "integer"
+          },
+          "economy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Runs conceded per over (legal balls)",
+            "title": "Economy"
+          },
+          "extras_not_charged": {
+            "$ref": "#/components/schemas/MatchupExtras"
+          },
+          "legal_balls": {
+            "title": "Legal Balls",
+            "type": "integer"
+          },
+          "noballs": {
+            "description": "No-ball deliveries",
+            "title": "Noballs",
+            "type": "integer"
+          },
+          "overs": {
+            "description": "Legal balls as overs.balls",
+            "title": "Overs",
+            "type": "string"
+          },
+          "runs_conceded": {
+            "description": "Runs off the bat + wides + no-balls",
+            "title": "Runs Conceded",
+            "type": "integer"
+          },
+          "strike_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Legal balls / wickets; null with no wickets",
+            "title": "Strike Rate"
+          },
+          "wickets": {
+            "description": "Dismissals of this batter credited to the bowler",
+            "title": "Wickets",
+            "type": "integer"
+          },
+          "wides": {
+            "description": "Wide deliveries",
+            "title": "Wides",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deliveries",
+          "legal_balls",
+          "overs",
+          "runs_conceded",
+          "wickets",
+          "economy",
+          "average",
+          "strike_rate",
+          "wides",
+          "noballs",
+          "dots",
+          "dot_ball_percentage",
+          "extras_not_charged"
+        ],
+        "title": "MatchupBowling",
+        "type": "object"
+      },
+      "MatchupDismissals": {
+        "properties": {
+          "by_kind": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Credited dismissals by kind (bowled, caught, caught and bowled, lbw, stumped, hit wicket)",
+            "title": "By Kind",
+            "type": "object"
+          },
+          "credited_to_bowler": {
+            "description": "Times the bowler dismissed the batter",
+            "title": "Credited To Bowler",
+            "type": "integer"
+          },
+          "not_credited": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Other dismissals of the batter on these deliveries (e.g. run out). They are NOT the bowler's wickets and are not in any total above.",
+            "title": "Not Credited",
+            "type": "object"
+          }
+        },
+        "required": [
+          "credited_to_bowler",
+          "by_kind",
+          "not_credited"
+        ],
+        "title": "MatchupDismissals",
+        "type": "object"
+      },
+      "MatchupExtras": {
+        "description": "Runs on these deliveries that are NOT charged to the bowler or credited to the batter.",
+        "properties": {
+          "byes": {
+            "title": "Byes",
+            "type": "integer"
+          },
+          "legbyes": {
+            "title": "Legbyes",
+            "type": "integer"
+          },
+          "penalty_runs": {
+            "title": "Penalty Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "byes",
+          "legbyes",
+          "penalty_runs"
+        ],
+        "title": "MatchupExtras",
+        "type": "object"
+      },
+      "MatchupInningsOut": {
+        "properties": {
+          "batting": {
+            "$ref": "#/components/schemas/MatchupBatting"
+          },
+          "bowling": {
+            "$ref": "#/components/schemas/MatchupBowling"
+          },
+          "dismissals": {
+            "$ref": "#/components/schemas/MatchupDismissals"
+          },
+          "innings_number": {
+            "title": "Innings Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "innings_number",
+          "batting",
+          "bowling",
+          "dismissals"
+        ],
+        "title": "MatchupInningsOut",
+        "type": "object"
+      },
+      "MatchupMatchOut": {
+        "properties": {
+          "batting": {
+            "$ref": "#/components/schemas/MatchupBatting"
+          },
+          "batting_team": {
+            "$ref": "#/components/schemas/TeamRef",
+            "description": "The batter's team"
+          },
+          "bowling": {
+            "$ref": "#/components/schemas/MatchupBowling"
+          },
+          "bowling_team": {
+            "$ref": "#/components/schemas/TeamRef",
+            "description": "The bowler's team"
+          },
+          "dismissals": {
+            "$ref": "#/components/schemas/MatchupDismissals"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "innings": {
+            "items": {
+              "$ref": "#/components/schemas/MatchupInningsOut"
+            },
+            "title": "Innings",
+            "type": "array"
+          },
+          "match_id": {
+            "description": "Cricsheet match ID",
+            "title": "Match Id",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VenueRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "match_id",
+          "format",
+          "start_date",
+          "batting_team",
+          "bowling_team",
+          "venue",
+          "batting",
+          "bowling",
+          "dismissals",
+          "innings"
+        ],
+        "title": "MatchupMatchOut",
+        "type": "object"
+      },
       "MatchupResponse": {
         "properties": {
           "batter": {
             "$ref": "#/components/schemas/PlayerRef"
           },
+          "batter_photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Verified photo, if any"
+          },
+          "batting": {
+            "$ref": "#/components/schemas/MatchupBatting"
+          },
           "bowler": {
             "$ref": "#/components/schemas/PlayerRef"
+          },
+          "bowler_photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Verified photo, if any"
+          },
+          "bowling": {
+            "$ref": "#/components/schemas/MatchupBowling"
           },
           "coverage": {
             "$ref": "#/components/schemas/Coverage"
           },
+          "dismissals": {
+            "$ref": "#/components/schemas/MatchupDismissals"
+          },
           "filters": {
             "$ref": "#/components/schemas/AppliedFilters"
+          },
+          "matches": {
+            "description": "Every match they met in, newest first",
+            "items": {
+              "$ref": "#/components/schemas/MatchupMatchOut"
+            },
+            "title": "Matches",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/MatchupSample"
           },
           "source": {
             "$ref": "#/components/schemas/DataSource"
           },
           "stats": {
-            "$ref": "#/components/schemas/MatchupStats"
+            "$ref": "#/components/schemas/MatchupStats",
+            "description": "Compact summary (kept for compatibility)"
           }
         },
         "required": [
@@ -2382,10 +2765,78 @@
           "bowler",
           "filters",
           "stats",
+          "sample",
+          "batting",
+          "bowling",
+          "dismissals",
+          "matches",
+          "notes",
           "coverage",
           "source"
         ],
         "title": "MatchupResponse",
+        "type": "object"
+      },
+      "MatchupSample": {
+        "properties": {
+          "balls_faced": {
+            "title": "Balls Faced",
+            "type": "integer"
+          },
+          "deliveries": {
+            "title": "Deliveries",
+            "type": "integer"
+          },
+          "first_match_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Match Date"
+          },
+          "innings": {
+            "description": "Innings in which the bowler bowled to the batter",
+            "title": "Innings",
+            "type": "integer"
+          },
+          "last_match_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Match Date"
+          },
+          "matches": {
+            "description": "Matches in which the bowler bowled to the batter",
+            "title": "Matches",
+            "type": "integer"
+          },
+          "super_over_deliveries_excluded": {
+            "description": "Deliveries between the two in super overs (never counted)",
+            "title": "Super Over Deliveries Excluded",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "matches",
+          "innings",
+          "balls_faced",
+          "deliveries",
+          "first_match_date",
+          "last_match_date",
+          "super_over_deliveries_excluded"
+        ],
+        "title": "MatchupSample",
         "type": "object"
       },
       "MatchupStats": {
@@ -5030,7 +5481,7 @@
     },
     "/api/v1/matchups": {
       "get": {
-        "description": "Every delivery from `bowler` to `batter` in one format (regular innings). Dismissals\ncount only when credited to the bowler (a run out off their delivery does not).",
+        "description": "Batter v bowler: every delivery `bowler` bowled to `batter` while the batter was on strike, in\n**one** format (`test`, `odi`, `t20i` or `ipl`; there is no combined option, so IPL is never\nmixed with international matches). Super-over deliveries are never counted.\n\n- `batting`: runs off the bat, balls faced (wides excluded), strike rate, 4s, 6s, dots.\n- `bowling`: runs conceded (off the bat + wides + no-balls; byes, leg-byes and penalty runs are\n  listed in `extras_not_charged`), legal balls, overs, economy, wickets, average, strike rate.\n- `dismissals`: only dismissals credited to the bowler count (bowled, caught, caught and bowled,\n  lbw, stumped, hit wicket). Other dismissals of the batter on these deliveries (e.g. run out)\n  are listed in `not_credited` and are not wickets.\n- `matches`: the same figures for each match (and each innings), newest first.\n\nFilters: `from`/`to` (match start date) or `season` (IPL only), `opponent` (the batter's\nopponent, i.e. the bowler's team), `venue`, `innings` and `phase` (ODI, T20I and IPL). Rates\nare `null` when undefined. Two players who never met get zero counts, `null` rates and an empty\n`matches` list.",
         "operationId": "matchup_api_v1_matchups_get",
         "parameters": [
           {
@@ -5058,13 +5509,39 @@
             }
           },
           {
+            "description": "ODI/T20I/IPL phase",
+            "in": "query",
+            "name": "phase",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Phase"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ODI/T20I/IPL phase",
+              "title": "Phase"
+            }
+          },
+          {
             "description": "test, odi, t20i or ipl (IPL is never mixed into international statistics)",
             "in": "query",
             "name": "format",
-            "required": true,
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/FormatName",
-              "description": "test, odi, t20i or ipl (IPL is never mixed into international statistics)"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FormatName"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "test, odi, t20i or ipl (IPL is never mixed into international statistics)",
+              "title": "Format"
             }
           },
           {
@@ -5106,6 +5583,25 @@
             }
           },
           {
+            "description": "Opponent team ID",
+            "in": "query",
+            "name": "opponent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opponent team ID",
+              "title": "Opponent"
+            }
+          },
+          {
             "description": "Venue ID (see /venues)",
             "in": "query",
             "name": "venue",
@@ -5142,6 +5638,26 @@
               ],
               "description": "Innings of the match (1-4)",
               "title": "Innings"
+            }
+          },
+          {
+            "description": "IPL season (the year it was played, e.g. 2020); only with format=ipl",
+            "in": "query",
+            "name": "season",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2008,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IPL season (the year it was played, e.g. 2020); only with format=ipl",
+              "title": "Season"
             }
           }
         ],

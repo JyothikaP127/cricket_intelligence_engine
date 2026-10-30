@@ -208,18 +208,71 @@ class TeamRecord(Serializable):
 
 
 @dataclass(slots=True)
-class Matchup(Serializable):
-    batter_id: str
-    bowler_id: str
-    balls_faced: int = 0
+class MatchupFigures(Serializable):
+    """Batter v bowler figures for a set of deliveries (bowler to batter, batter on strike).
+
+    The batter's side follows the batting rules (runs off the bat; balls faced exclude wides),
+    the bowler's side the bowling rules (runs conceded = off the bat + wides + no-balls; byes,
+    leg-byes and penalty runs are not charged). Rates are ``None`` when undefined.
+    """
+
+    # Batter
     runs: int = 0
-    dismissals: int = 0  # dismissals of this batter credited to this bowler
+    balls_faced: int = 0
     fours: int = 0
     sixes: int = 0
-    dots: int = 0
-    innings: int = 0  # innings in which they faced each other
-    average: float | None = None
-    strike_rate: float | None = None
+    dots: int = 0  # balls faced with no runs off the bat
+    # Bowler
+    deliveries: int = 0  # including wides and no-balls
+    legal_balls: int = 0
+    runs_conceded: int = 0
+    wides: int = 0  # wide deliveries
+    noballs: int = 0  # no-ball deliveries
+    bowler_dots: int = 0  # legal balls with no runs charged to the bowler
+    byes: int = 0  # runs, not charged to the bowler
+    legbyes: int = 0
+    penalty_runs: int = 0
+    # Dismissals of the batter on these deliveries
+    dismissals: int = 0  # credited to this bowler (= the bowler's wickets in the matchup)
+    dismissal_kinds: dict[str, int] = field(default_factory=dict)  # credited, by kind
+    other_dismissals: dict[str, int] = field(default_factory=dict)  # not credited (e.g. run out)
+    # Rates
+    average: float | None = None  # runs / dismissals
+    strike_rate: float | None = None  # 100 * runs / balls faced
+    dot_ball_percentage: float | None = None  # 100 * dots / balls faced
+    overs: str = "0.0"
+    economy: float | None = None  # runs conceded / (legal balls / balls per over)
+    bowling_average: float | None = None  # runs conceded / dismissals
+    bowling_strike_rate: float | None = None  # legal balls / dismissals
+    bowler_dot_ball_percentage: float | None = None  # 100 * bowler dots / legal balls
+
+
+@dataclass(slots=True, kw_only=True)
+class MatchupInnings(MatchupFigures):
+    innings: InningsInfo
+
+
+@dataclass(slots=True, kw_only=True)
+class MatchupMatch(MatchupFigures):
+    match_id: int
+    format: str
+    start_date: date
+    batting_team_id: int  # the batter's team
+    bowling_team_id: int  # the bowler's team
+    venue_id: int | None
+    innings: list[MatchupInnings] = field(default_factory=list)
+
+
+@dataclass(slots=True, kw_only=True)
+class Matchup(MatchupFigures):
+    batter_id: str
+    bowler_id: str
+    innings: int = 0  # innings in which the bowler bowled at least one delivery to the batter
+    matches: int = 0
+    first_match_date: date | None = None
+    last_match_date: date | None = None
+    super_over_deliveries_excluded: int = 0
+    by_match: list[MatchupMatch] = field(default_factory=list)  # oldest first
 
 
 @dataclass(slots=True)

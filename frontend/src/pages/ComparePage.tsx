@@ -11,6 +11,7 @@ import type {
 import { api } from "../api/endpoints";
 import { SaveComparisonPanel } from "../components/AccountActions";
 import { ComparisonChart } from "../components/Charts";
+import CompareModeSwitch, { readCompareMode } from "../components/CompareModeSwitch";
 import EntityPicker, { type PickerOption } from "../components/EntityPicker";
 import { DateRangeFields, FormatSelect, coverageBounds } from "../components/Filters";
 import { searchPlayerOptions, searchTeamOptions, searchVenueOptions } from "../components/pickers";
@@ -40,8 +41,8 @@ import {
   text,
 } from "../lib/format";
 import { useApi } from "../lib/useApi";
-
-const PLAYER_ID = /^[0-9a-f]{8}$/;
+import { PLAYER_ID, usePlayerOption } from "../lib/usePlayerOption";
+import BatterVsBowler from "./BatterVsBowler";
 
 /** The one shared filter set sent to the API for BOTH players. */
 export interface SharedFilters extends StatsFilters {
@@ -214,15 +215,13 @@ function EffectiveFilters({ filters }: { filters: ComparisonResponse["filters"] 
   );
 }
 
-function usePlayerOption(id: string | null): PickerOption | null {
-  const profile = useApi(id && PLAYER_ID.test(id) ? keyOf("player", id) : null, (signal) =>
-    api.player(id!, signal),
-  );
-  if (!id || !profile.data) return null;
-  return { id, label: profile.data.unique_name };
+/** The Compare page: Player vs Player (default) or Batter vs Bowler (`?mode=matchup`). */
+export default function ComparePage() {
+  const [params] = useSearchParams();
+  return readCompareMode(params) === "matchup" ? <BatterVsBowler /> : <PlayerComparison />;
 }
 
-export default function ComparePage() {
+function PlayerComparison() {
   const [params, setParams] = useSearchParams();
   const initial = readShared(params);
   const urlA = params.get("a");
@@ -304,6 +303,7 @@ export default function ComparePage() {
         subtitle="Two players, one shared set of filters. Every filter below applies to both."
         crumbs={[{ label: "Home", to: "/" }, { label: "Compare" }]}
       />
+      <CompareModeSwitch mode="players" />
       <form
         onSubmit={submit}
         className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"

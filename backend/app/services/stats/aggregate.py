@@ -15,9 +15,19 @@ from app.services.stats.models import (
     BowlingSummary,
     MatchPerformance,
     Matchup,
+    MatchupFigures,
+    MatchupInnings,
+    MatchupMatch,
     TeamRecord,
 )
-from app.services.stats.rules import PHASE_NAMES, is_credited_to_bowler, phase_for, ratio
+from app.services.stats.rules import (
+    PHASE_NAMES,
+    format_overs,
+    is_credited_to_bowler,
+    is_dismissal,
+    phase_for,
+    ratio,
+)
 
 # --- grouping keys (batting: the opponent is the bowling side; bowling: the batting side) -----
 
@@ -142,29 +152,98 @@ def recent_form(
 # --- batter v bowler -----------------------------------------------------------------------------
 
 
-def matchup(balls: Iterable[Ball], batter_id: str, bowler_id: str) -> Matchup:
-    """Deliveries from ``bowler_id`` to ``batter_id`` (regular innings only). Only dismissals
-    credited to the bowler count; e.g. a run out off the bowler's delivery does not."""
-    m = Matchup(batter_id=batter_id, bowler_id=bowler_id)
-    innings: set[int] = set()
-    for ball in ordered(balls):
-        if ball.innings.is_super_over or ball.batter_id != batter_id or ball.bowler_id != bowler_id:
+def _add_matchup_ball(fig: MatchupFigures, ball: Ball, batter_id: str) -> None:
+    """Add one delivery (bowler to batter, batter on strike) using the batting and bowling
+    rules of ``Ball`` (balls faced exclude wides; runs conceded exclude byes, leg-byes and
+    penalty runs)."""
+    fig.runs += ball.runs_batter
+    if ball.faced:
+        fig.balls_faced += 1
+        fig.dots += ball.runs_batter == 0
+    fig.fours += ball.is_four
+    fig.sixes += ball.is_six
+    fig.deliveries += 1
+    fig.legal_balls += ball.is_legal
+    fig.runs_conceded += ball.bowler_runs
+    fig.wides += ball.wides > 0
+    fig.noballs += ball.noballs > 0
+    fig.bowler_dots += ball.is_legal and ball.bowler_runs == 0
+    fig.byes += ball.byes
+    fig.legbyes += ball.legbyes
+    fig.penalty_runs += ball.penalty
+    for w in ball.wickets:
+        if w.player_out_id != batter_id:
             continue
-        innings.add(ball.innings.innings_id)
-        m.runs += ball.runs_batter
-        if ball.faced:
-            m.balls_faced += 1
-            m.dots += ball.runs_batter == 0
-        m.fours += ball.is_four
-        m.sixes += ball.is_six
-        m.dismissals += sum(
-            1
-            for w in ball.wickets
-            if w.player_out_id == batter_id and is_credited_to_bowler(w.kind)
-        )
-    m.innings = len(innings)
-    m.average = ratio(m.runs, m.dismissals)
-    m.strike_rate = ratio(m.runs, m.balls_faced, 100)
+        if is_credited_to_bowler(w.kind):
+            fig.dismissals += 1
+            fig.dismissal_kinds[w.kind] = fig.dismissal_kinds.get(w.kind, 0) + 1
+        elif is_dismissal(w.kind):  # e.g. run out: out, but not the bowler's wicket
+            fig.other_dismissals[w.kind] = fig.other_dismissals.get(w.kind, 0) + 1
+
+
+def _finish_matchup(fig: MatchupFigures, balls_per_over: int) -> None:
+    fig.average = ratio(fig.runs, fig.dismissals)
+    fig.strike_rate = ratio(fig.runs, fig.balls_faced, 100)
+    fig.dot_ball_percentage = ratio(fig.dots, fig.balls_faced, 100)
+    fig.overs = format_overs(fig.legal_balls, balls_per_over)
+    fig.economy = ratio(fig.runs_conceded, fig.legal_balls, balls_per_over)
+    fig.bowling_average = ratio(fig.runs_conceded, fig.dismissals)
+    fig.bowling_strike_rate = ratio(fig.legal_balls, fig.dismissals)
+    fig.bowler_dot_ball_percentage = ratio(fig.bowler_dots, fig.legal_balls, 100)
+
+
+def matchup(
+    balls: Iterable[Ball], batter_id: str, bowler_id: str, phase: str | None = None
+) -> Matchup:
+    """Deliveries from ``bowler_id`` to ``batter_id`` while the batter was on strike, in regular
+    innings (super-over deliveries are counted in ``super_over_deliveries_excluded`` only).
+
+    Only dismissals credited to the bowler count as the bowler's wickets; other dismissals of
+    the batter on these deliveries (e.g. run out) are reported separately in
+    ``other_dismissals``. ``phase`` keeps only deliveries in that limited-overs phase.
+    Totals, per-match and per-innings figures are built from the same deliveries.
+    """
+    m = Matchup(batter_id=batter_id, bowler_id=bowler_id)
+    matches: dict[int, MatchupMatch] = {}
+    lines: dict[int, MatchupInnings] = {}
+    balls_per_over = 6
+    for ball in ordered(balls):
+        if ball.batter_id != batter_id or ball.bowler_id != bowler_id:
+            continue
+        info = ball.innings
+        if info.is_super_over:
+            m.super_over_deliveries_excluded += 1
+            continue
+        if phase is not None and phase_for(info.format, ball.over_number) != phase:
+            continue
+        match = matches.get(info.match_id)
+        if match is None:
+            match = matches[info.match_id] = MatchupMatch(
+                match_id=info.match_id,
+                format=info.format,
+                start_date=info.start_date,
+                batting_team_id=info.batting_team_id,
+                bowling_team_id=info.bowling_team_id,
+                venue_id=info.venue_id,
+            )
+        line = lines.get(info.innings_id)
+        if line is None:
+            line = lines[info.innings_id] = MatchupInnings(innings=info)
+            match.innings.append(line)
+        for fig in (m, match, line):
+            _add_matchup_ball(fig, ball, batter_id)
+        balls_per_over = info.balls_per_over
+    for line in lines.values():
+        _finish_matchup(line, line.innings.balls_per_over)
+    for match in matches.values():
+        _finish_matchup(match, match.innings[0].innings.balls_per_over)
+    _finish_matchup(m, balls_per_over)
+    m.by_match = list(matches.values())
+    m.innings = len(lines)
+    m.matches = len(matches)
+    if m.by_match:
+        m.first_match_date = m.by_match[0].start_date
+        m.last_match_date = m.by_match[-1].start_date
     return m
 
 

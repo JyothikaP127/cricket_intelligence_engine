@@ -340,6 +340,12 @@ frontend/
   IDs (`/compare?player_a=&player_b=&format=…`); the effective filters echoed by the API, each
   side's sample size and the API's notes are displayed. Same-player selection is blocked before
   any request.
+- **Batter vs Bowler.** A mode selector at the top of Compare switches to `?mode=matchup`
+  (`src/pages/BatterVsBowler.tsx`). The batter, bowler and filters live in the URL
+  (`mode=matchup&batter=&bowler=&format=…`) and are sent once to `/matchups`; the page shows the
+  face-off with photos and credits, batting and bowling figures, the dismissal breakdown
+  (non-credited dismissals listed separately), the sample and a match-by-match table (cards on
+  phones). Player vs Player stays the default mode and is unchanged.
 - **Accessibility.** Semantic landmarks, skip link, breadcrumbs, labelled controls, ARIA tabs and
   combobox with keyboard support, table captions and row headers, visible focus outlines, live
   regions for loading and errors, chart figures with captions (values are also in tables).
