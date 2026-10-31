@@ -236,7 +236,7 @@ itself (the importer does), so deploying code ahead of its migration causes erro
 
 ## Automatic Cricsheet updates
 
-**Status: implemented and verified locally; not enabled for production.** What the update does,
+**Status: implemented; workflow ready but not enabled for production** (needs the Azure identity below and the owner's approval). What the update does,
 its checks and its audit trail: [data-sources.md §7a](data-sources.md#7a-automatic-updates).
 
 ### Scheduler: GitHub Actions
@@ -257,11 +257,14 @@ its checks and its audit trail: [data-sources.md §7a](data-sources.md#7a-automa
   needing the owner's approval before they are set up:
   1. *Temporary rule per run* (prepared in the workflow): set the variable
      `CRICSHEET_DB_FIREWALL=azure` and create an Azure service principal with OpenID Connect
-     federation for this repository (no stored Azure password), limited to the
-     `Contributor` role on `ci-cricket-db` only, with secrets `AZURE_CLIENT_ID`,
-     `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`. Each run adds a rule `gha-<run id>` for the
-     runner's IP and **always** deletes it at the end (`if: always()`), like the manual
-     `admin-temp` procedure.
+     federation for this repository's `main` branch (no stored Azure password). Give it a custom
+     role on `ci-cricket-db` only, with just `flexibleServers/read` and
+     `flexibleServers/firewallRules/read|write|delete`. `Contributor` would also allow
+     changing or deleting the server. Add the secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and
+     `AZURE_SUBSCRIPTION_ID`. Each run first removes `gha-*` rules left by a runner that died,
+     adds a rule `gha-<run id>` for its own IP and **always** deletes it at the end
+     (`if: always()`), like the manual `admin-temp` procedure. No such identity exists yet
+     (checked 2026-10-31: the only role assignment is the owner's).
   2. *Run it from a trusted machine* (no GitHub setup): an administrator runs the same command
      locally with the procedure in "Running maintenance against production safely" below.
 - **Secret.** `CRICSHEET_DATABASE_URL`: the app role's connection string with
@@ -318,11 +321,39 @@ had to be added. Exit codes: 0 success (including "no changes"), 1 failed, 2 con
   Before applying a material source change in production, take the read-only snapshot described
   below. A point-in-time restore creates a new server (cost: needs explicit approval).
 
-## Account management release (migration 0007) — not deployed
+## Account management release record (2026-10-31)
 
-Implemented and tested locally (2026-10-31): password reset, change password, delete account,
-the update history tables. Deploying needs the owner's approval and, for password reset, an
-email provider (docs/security.md).
+Deployed with the owner's approval: migration `0007`, backend and frontend from `0867e20`.
+Password-reset email stays **disabled** (no `EMAIL_*`/`SMTP_*` settings), so
+`POST /auth/password-reset/request` answers 503 `email_unavailable` ("not available yet") and
+creates no token.
+
+1. **Pre-checks.** `main` = `origin/main` = `0867e20`. Backend: ruff, format, 447 tests.
+   Frontend: typecheck, lint, Prettier, 101 tests, build. OpenAPI and the generated client had no
+   drift. On the local test database: `0006 → 0007 → 0006 → 0007` and `alembic check` (no diff).
+   The backend zip was `git archive` of `0867e20` (96 files: the 91 of `15d8f9f` plus the five new
+   modules; no tests, caches, `.env` or credentials; requirements unchanged). Azure: subscription
+   Enabled, spending limit On, credit US$100.00 (costs not yet reported), server Ready, 7-day
+   point-in-time restore from 2026-10-24. Production: revision `0006`, 8,361 matches.
+2. **Migration** `0006 → 0007` through `admin-temp`, as `ci_app`. Afterwards only the three new
+   (empty) tables differed from the snapshot. Every other row count, the matches and deliveries
+   per format and the similarity builds were identical; the database stayed at 959 MB.
+3. **Backend** deployed from `0867e20` (OneDeploy succeeded). `/health/ready` ready; anonymous
+   `/me/*` writes 401; password reset 503 `email_unavailable`.
+4. **Frontend** deployed with `vercel deploy --prod` (`dpl_E4cwQ4ZiDqFo7YDVZfKMNzALCDeF`, Ready,
+   aliased to `cricket-intelligence-xi.vercel.app`).
+5. **Verification.** `check_deployment.py` 28/28. Batter vs Bowler unchanged (Kohli v Anderson
+   Test 305 runs, SR 42.96, 7 dismissals; Kohli v Bumrah IPL 159, SR 147.2, 5 dismissals; T20I
+   0 balls). `--auth` now also changes the password (a second login must end) and deletes its
+   throwaway account (old cookies must be refused); it passed against a local API. The live
+   `--auth` run is the owner's, because it creates an account.
+6. **Firewall:** `admin-temp` deleted; the 31 `appsvc-*` rules remain.
+
+Rollback: redeploy `15d8f9f` (backend zip and frontend); it works with `0007`. Only if `0007`
+itself must go: `alembic downgrade 0006` (drops the three tables, reset tokens and update
+history).
+
+### Original release plan
 
 1. Snapshot production (revision `0006`, counts per table), then with the temporary `admin-temp`
    rule: `python -m alembic upgrade head` (0006 → 0007: three new tables and one widened CHECK

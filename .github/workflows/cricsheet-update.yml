@@ -41,7 +41,6 @@ jobs:
       run:
         working-directory: backend
     env:
-      DATABASE_URL: ${{ secrets.CRICSHEET_DATABASE_URL }}
       IMPORT_FROM_DATE: "2000-01-01"
       FORMATS: ${{ inputs.formats || 'test,odi,t20i,ipl' }}
       CHECK_ONLY: ${{ inputs.check_only && '--check-only' || '' }}
@@ -70,13 +69,24 @@ jobs:
       - name: Open the database firewall for this runner
         if: vars.CRICSHEET_DB_FIREWALL == 'azure'
         run: |
+          # Remove rules left by an earlier run whose runner died before its cleanup step. The
+          # concurrency group means no other run is using them; admin-temp is never touched.
+          for stale in $(az postgres flexible-server firewall-rule list \
+              --resource-group rg-cricket-intelligence --server-name ci-cricket-db \
+              --query "[?starts_with(name, 'gha-')].name" --output tsv); do
+            az postgres flexible-server firewall-rule delete \
+              --resource-group rg-cricket-intelligence --server-name ci-cricket-db \
+              --name "$stale" --yes --output none
+          done
           ip="$(curl -fsS https://api.ipify.org)"
           az postgres flexible-server firewall-rule create \
-            --resource-group rg-cricket-intelligence --name ci-cricket-db \
-            --rule-name "$RULE" --start-ip-address "$ip" --end-ip-address "$ip" --output none
+            --resource-group rg-cricket-intelligence --server-name ci-cricket-db \
+            --name "$RULE" --start-ip-address "$ip" --end-ip-address "$ip" --output none
 
+      # The database URL is given only to the two steps that use it, never to third-party actions.
       - name: Update from Cricsheet
         env:
+          DATABASE_URL: ${{ secrets.CRICSHEET_DATABASE_URL }}
           DATA_RAW_DIR: ${{ runner.temp }}/cricsheet
           DATA_PROCESSED_DIR: ${{ runner.temp }}/processed
         run: |
@@ -92,11 +102,13 @@ jobs:
 
       - name: Update status
         if: always()
+        env:
+          DATABASE_URL: ${{ secrets.CRICSHEET_DATABASE_URL }}
         run: python -m app.ingest status
 
       - name: Close the database firewall
         if: always() && vars.CRICSHEET_DB_FIREWALL == 'azure'
         run: |
           az postgres flexible-server firewall-rule delete \
-            --resource-group rg-cricket-intelligence --name ci-cricket-db \
-            --rule-name "$RULE" --yes --output none
+            --resource-group rg-cricket-intelligence --server-name ci-cricket-db \
+            --name "$RULE" --yes --output none

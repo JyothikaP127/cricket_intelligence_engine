@@ -17,7 +17,9 @@ statistics must list only Test, ODI and T20I).
 
 ``--auth`` registers a throwaway account (``deploy-check-<random>@example.com`` with a random
 password that is never printed), then exercises login state, cookies, CSRF, favourites, saved
-comparisons and logout. It writes to the target database, so use it deliberately.
+comparisons and logout, then changes the password (a second login must be signed out) and
+deletes the account (old cookies must stop working), so no test account is left behind. It
+writes to the target database, so use it deliberately.
 
 Every check prints PASS/FAIL; timings show the first (cold) call and the median of the rest.
 Exit code 1 if any check failed. Nothing here reads or prints secrets.
@@ -279,6 +281,71 @@ def check_auth(site: Client, report: Report) -> None:
     report.check("logout", status == 204, f"HTTP {status}")
     status, _, _, _ = site.request("GET", "/api/v1/auth/session")
     report.check("session ended after logout", status == 401, f"HTTP {status}")
+    check_account_management(site, report, email, password)
+
+
+def login(client: Client, email: str, password: str) -> int:
+    status, body, _, _ = client.request(
+        "POST", "/api/v1/auth/login", {"email": email, "password": password}, csrf=False
+    )
+    if status == 200:
+        client.csrf = body["csrf_token"]
+    return status
+
+
+def check_account_management(site: Client, report: Report, email: str, password: str) -> None:
+    """Change the password, then delete the throwaway account, so the check leaves no account."""
+    other = Client(site.base, site.timeout)  # a second device
+    status = login(site, email, password)
+    report.check("log in", status == 200, f"HTTP {status}")
+    status = login(other, email, password)
+    report.check("log in on a second device", status == 200, f"HTTP {status}")
+    new_password = secrets.token_urlsafe(18)  # never printed
+    status, _, _, _ = site.request(
+        "POST",
+        "/api/v1/me/password",
+        {"current_password": new_password, "new_password": new_password},
+    )
+    report.check("wrong current password is refused (403)", status == 403, f"HTTP {status}")
+    status, body, _, _ = site.request(
+        "POST", "/api/v1/me/password", {"current_password": password, "new_password": new_password}
+    )
+    report.check(
+        "change password ends the other sessions",
+        status == 200 and body["other_sessions_ended"] >= 1,
+        f"HTTP {status}",
+    )
+    status, _, _, _ = site.request("GET", "/api/v1/auth/session")
+    report.check("this session stays signed in", status == 200, f"HTTP {status}")
+    status, _, _, _ = other.request("GET", "/api/v1/me/favorites")
+    report.check("the other device is signed out", status == 401, f"HTTP {status}")
+    status = login(Client(site.base, site.timeout), email, password)
+    report.check("the old password no longer works", status == 401, f"HTTP {status}")
+
+    status, _, _, _ = site.request("PUT", f"/api/v1/me/favorites/{KOHLI}")
+    report.check("add favourite before deletion", status in (200, 201), f"HTTP {status}")
+    stale = Client(site.base, site.timeout)  # keeps copies of the cookies the deletion clears
+    for cookie in site.jar:
+        stale.jar.set_cookie(cookie)
+    stale.csrf = site.csrf
+    status, _, _, _ = site.request(
+        "POST", "/api/v1/me/delete-account", {"password": new_password, "confirm": "delete"}
+    )
+    report.check("deletion needs DELETE typed exactly (422)", status == 422, f"HTTP {status}")
+    status, _, _, _ = site.request(
+        "POST", "/api/v1/me/delete-account", {"password": password, "confirm": "DELETE"}
+    )
+    report.check("deletion needs the current password (403)", status == 403, f"HTTP {status}")
+    status, _, _, _ = site.request(
+        "POST", "/api/v1/me/delete-account", {"password": new_password, "confirm": "DELETE"}
+    )
+    report.check("delete account", status == 204, f"HTTP {status}")
+    status, _, _, _ = stale.request("GET", "/api/v1/me/favorites")
+    report.check("old access cookie is refused after deletion", status == 401, f"HTTP {status}")
+    status, _, _, _ = stale.request("POST", "/api/v1/auth/refresh", csrf=False)
+    report.check("old refresh cookie is refused after deletion", status == 401, f"HTTP {status}")
+    status = login(Client(site.base, site.timeout), email, new_password)
+    report.check("deleted account cannot log in", status == 401, f"HTTP {status}")
 
 
 def measure(site: Client, report: Report, runs: int) -> None:

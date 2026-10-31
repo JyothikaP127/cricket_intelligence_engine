@@ -58,7 +58,7 @@ Public name (since 2026-10-27): **Cricket Atlas**, used on the website and in us
 - Accounts (Phase 7): design in `docs/security.md`. Never return or log password hashes or
   tokens; scope every `/me` query by user ID (other users' rows are 404); unsafe account
   requests need `X-CSRF-Token`; saved comparisons store configuration only.
-- Account management (migration `0007`, local only so far): password reset (hashed single-use
+- Account management (migration `0007`, live since 2026-10-31; reset email disabled): password reset (hashed single-use
   tokens in `password_reset_tokens`, link token in the URL fragment, the same 202 for every
   email), change password (keeps this session, revokes the others) and delete account (password +
   "DELETE"; explicit per-table deletes of user-owned rows in one transaction, never shared cricket
@@ -89,10 +89,11 @@ Public name (since 2026-10-27): **Cricket Atlas**, used on the website and in us
   colour is decoration only, so always show the format name. Keep WCAG AA contrast, visible
   focus, alt text, and layouts that work from 390 px phones up to desktop.
 
-## Production (deployed 2026-10-17; IPL added 2026-10-18; Batter vs Bowler 2026-10-31)
-- Not yet deployed: migration `0007` and account management / automatic updates (release steps in
-  `docs/deployment.md`, "Account management release"). Scheduled updates are off in production.
-- Live: backend and frontend commit `15d8f9f`, schema `0006`. Production has 8,361
+## Production (deployed 2026-10-17; IPL added 2026-10-18; Batter vs Bowler and account management 2026-10-31)
+- Scheduled Cricsheet updates are **off** in production: no Azure identity for the workflow's
+  firewall step exists yet, and the GitHub variable/secret are not set (needs the owner's approval).
+  Password-reset email is disabled (no provider).
+- Live: backend and frontend commit `0867e20`, schema `0007`. Production has 8,361
   matches: Test 896, ODI 2,596, T20I 3,626 and IPL 1,243. The rollout record and recovery
   procedure are in `docs/deployment.md`.
 - Website: https://cricket-intelligence-xi.vercel.app (Vercel Hobby, project
