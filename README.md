@@ -178,8 +178,8 @@ conditional requests, downloads only changed ones, imports genuinely new matches
 reconciled transaction, holds changes to already-imported matches for a decision
 (`python -m app.ingest changes list|apply|dismiss`) and rebuilds similarity features.
 `python -m app.ingest status` shows the last attempt, last success, matches added, failures and
-pending changes. A daily GitHub Actions workflow runs it once enabled; it is **off** until the
-repository variable `CRICSHEET_UPDATES_ENABLED` is `true`. Details:
+pending changes. A GitHub Actions workflow runs it daily once enabled (the schedule is **off**
+until the repository variable `CRICSHEET_UPDATES_ENABLED` is `true`) or on demand. Details:
 [docs/data-sources.md §7a](docs/data-sources.md#7a-automatic-updates) and
 [docs/deployment.md](docs/deployment.md#automatic-cricsheet-updates).
 

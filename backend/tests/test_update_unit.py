@@ -23,15 +23,21 @@ def test_the_workflow_runs_daily_only_when_enabled_and_never_overlaps() -> None:
     assert "workflow_dispatch:" in text
     overlap = r"concurrency:\n\s+group: cricsheet-update\n\s+cancel-in-progress: false"
     assert re.search(overlap, text)
-    assert "if: vars.CRICSHEET_UPDATES_ENABLED == 'true'" in text
+    # The variable switches only the schedule; a manual (supervised) run never needs it.
+    manual = "github.event_name == 'workflow_dispatch'"
+    assert f"if: {manual} || vars.CRICSHEET_UPDATES_ENABLED == 'true'" in text
     minutes = int(re.search(r"timeout-minutes: (\d+)", text).group(1))
     assert minutes <= 120
     assert "--timeout-minutes" in text and "--trigger" in text
     # Credentials only ever come from repository secrets.
     assert "postgresql://" not in text and "password:" not in text.lower()
     assert "${{ secrets.CRICSHEET_DATABASE_URL }}" in text
-    # A temporary firewall rule, if used, is always removed.
-    assert "if: always()" in text
+    # A temporary firewall rule, if used, is always removed, and leftovers of dead runs too.
+    assert "if: always() && vars.CRICSHEET_DB_FIREWALL == 'azure'" in text
+    assert "starts_with(name, 'gha-')" in text
+    # The database URL is never given to the whole job (third-party actions).
+    job_env = re.search(r"\n    env:\n((?:      .*\n)+)", text).group(1)
+    assert "DATABASE_URL" not in job_env
 
 
 def test_differences_name_what_changed() -> None:

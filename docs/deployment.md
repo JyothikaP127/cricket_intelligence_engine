@@ -245,31 +245,88 @@ its checks and its audit trail: [data-sources.md §7a](data-sources.md#7a-automa
 (`SCHEDULE_CRON` in `backend/app/ingest/update.py`; a test keeps the two in sync) and on demand
 (**Actions → Cricsheet update → Run workflow**, with optional formats and "check only").
 
-- **Off by default.** The job runs only when the repository variable
-  `CRICSHEET_UPDATES_ENABLED` is `true`. To stop scheduled updates, set it to `false` (or delete
-  it) or disable the workflow in the Actions tab; nothing else needs to change. Turning it off
-  never affects the website or the data already imported.
+- **Two switches.** *Scheduled* runs happen only when the repository variable
+  `CRICSHEET_UPDATES_ENABLED` is `true`. *Manual* runs (Run workflow) always run, so a supervised
+  update needs no schedule; starting one needs write access to the repository. To stop scheduled
+  updates, set the variable to `false` (or delete it) or disable the workflow in the Actions tab.
+  Turning it off never affects the website or the data already imported.
 - **No overlap.** The workflow's `concurrency` group queues a second run, and the database
   advisory lock also stops a manual run from overlapping (exit code 3, reported as a notice).
 - **Time limits.** The update stops itself after 75 minutes (`--timeout-minutes`; everything not
   yet committed is rolled back) and the job after 90.
 - **Database access.** The production firewall only admits the App Service. Two options, both
   needing the owner's approval before they are set up:
-  1. *Temporary rule per run* (prepared in the workflow): set the variable
-     `CRICSHEET_DB_FIREWALL=azure` and create an Azure service principal with OpenID Connect
-     federation for this repository's `main` branch (no stored Azure password). Give it a custom
-     role on `ci-cricket-db` only, with just `flexibleServers/read` and
-     `flexibleServers/firewallRules/read|write|delete`. `Contributor` would also allow
-     changing or deleting the server. Add the secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and
-     `AZURE_SUBSCRIPTION_ID`. Each run first removes `gha-*` rules left by a runner that died,
-     adds a rule `gha-<run id>` for its own IP and **always** deletes it at the end
-     (`if: always()`), like the manual `admin-temp` procedure. No such identity exists yet
-     (checked 2026-10-31: the only role assignment is the owner's).
+  1. *Temporary rule per run* (prepared in the workflow; setup in "Azure identity for the
+     workflow" below). Each run logs in to Azure with OpenID Connect (no stored password),
+     removes `gha-*` rules left by a runner that died, adds `gha-<run id>-<attempt>` for its own
+     IPv4 address through the REST API, waits until the rule exists, and **always** deletes it at
+     the end (`if: always()`: success, failure, timeout or cancellation). The close step reports
+     success only on a NotFound answer, otherwise the job fails visibly.
   2. *Run it from a trusted machine* (no GitHub setup): an administrator runs the same command
      locally with the procedure in "Running maintenance against production safely" below.
 - **Secret.** `CRICSHEET_DATABASE_URL`: the app role's connection string with
   `sslmode=require`, stored only as a GitHub Actions secret (never in the workflow file, logs or
   Git). The command never prints it.
+
+### Azure identity for the workflow (prepared, not created)
+
+Checked 2026-10-31. The IISc tenant does **not** let ordinary users register applications
+(`allowedToCreateApps: false`, no directory roles), so an app registration or service principal is
+not possible without the university's IT. A **user-assigned managed identity** is: it is an Azure
+resource that the subscription Owner can create, it is free, and it supports GitHub OIDC
+federation. The only subscription policy is "Allowed resource deployment regions" (India South
+Central is allowed); there are no deny assignments; federated credentials are offered in India
+South Central. No suitable identity exists to reuse (the only role assignment is the owner's; the
+web app has no managed identity). `Microsoft.ManagedIdentity` is not yet registered.
+
+Permissions: a custom role with exactly three actions, assigned on `ci-cricket-db` only. It cannot
+read data, change the server's settings, stop or delete it, or touch any other resource. It can
+add a firewall rule for any IP, so the federated credential trusts only workflows on this private
+repository's `main` branch.
+
+```json
+{
+  "Name": "Cricket DB firewall rule operator",
+  "Description": "Read, add and delete firewall rules of ci-cricket-db (GitHub Cricsheet updates).",
+  "Actions": [
+    "Microsoft.DBforPostgreSQL/flexibleServers/firewallRules/read",
+    "Microsoft.DBforPostgreSQL/flexibleServers/firewallRules/write",
+    "Microsoft.DBforPostgreSQL/flexibleServers/firewallRules/delete"
+  ],
+  "NotActions": [], "DataActions": [], "NotDataActions": [],
+  "AssignableScopes": ["/subscriptions/<subscription-id>/resourceGroups/rg-cricket-intelligence"]
+}
+```
+
+Setup (each step needs the owner's approval; all free):
+
+```bash
+export MSYS_NO_PATHCONV=1
+RG=rg-cricket-intelligence
+SERVER_ID=$(az postgres flexible-server show -g $RG -n ci-cricket-db --query id -o tsv)
+az provider register --namespace Microsoft.ManagedIdentity --wait
+az identity create -g $RG -n id-cricsheet-updates -l indiasouthcentral
+az identity federated-credential create -g $RG --identity-name id-cricsheet-updates   --name github-main --issuer https://token.actions.githubusercontent.com   --subject repo:JyothikaP127/cricket_intelligence_engine:ref:refs/heads/main   --audiences api://AzureADTokenExchange
+az role definition create --role-definition @cricket-db-firewall-role.json   # the JSON above
+PRINCIPAL=$(az identity show -g $RG -n id-cricsheet-updates --query principalId -o tsv)
+az role assignment create --assignee-object-id "$PRINCIPAL" --assignee-principal-type ServicePrincipal   --role "Cricket DB firewall rule operator" --scope "$SERVER_ID"
+az identity show -g $RG -n id-cricsheet-updates --query clientId -o tsv   # → AZURE_CLIENT_ID
+```
+
+GitHub settings (Settings → Secrets and variables → Actions):
+
+| Name | Kind | Value |
+|---|---|---|
+| `CRICSHEET_DATABASE_URL` | secret | The App Service `DATABASE_URL` (`ci_app`, `sslmode=require`), copied without printing |
+| `AZURE_CLIENT_ID` | secret | The managed identity's client ID |
+| `AZURE_TENANT_ID` | secret | The IISc tenant ID |
+| `AZURE_SUBSCRIPTION_ID` | secret | The Azure for Students subscription ID |
+| `CRICSHEET_DB_FIREWALL` | variable | `azure` |
+| `CRICSHEET_UPDATES_ENABLED` | variable | unset until the supervised run succeeded; then `true` |
+
+The three IDs are identifiers, not credentials, but the workflow reads them as secrets so they are
+masked in logs. To remove everything again: delete the role assignment, the custom role and the
+identity, and the GitHub secrets and variables.
 
 **Pricing (checked 2026-10-31).** The repository is private. GitHub Free includes about
 **2,000 Linux minutes per month** for private repositories (expressed as $12 of included usage);

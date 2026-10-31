@@ -68,10 +68,11 @@ Public name (since 2026-10-27): **Cricket Atlas**, used on the website and in us
 - Automatic updates: `python -m app.ingest update|status|changes` (`backend/app/ingest/update.py`,
   docs/data-sources.md §7a). New matches are imported and reconciled in one transaction; changed
   source files of imported matches are only recorded (`source_match_changes`) until an
-  administrator applies or dismisses them. The daily GitHub Actions workflow is disabled unless
-  the repository variable `CRICSHEET_UPDATES_ENABLED` is `true`; do not enable it, or create the
-  Azure service principal or firewall automation, without the owner's approval. No HTTP endpoint
-  may start downloads or imports.
+  administrator applies or dismisses them. The GitHub Actions workflow's daily schedule runs only
+  when the repository variable `CRICSHEET_UPDATES_ENABLED` is `true`; manual runs (Run workflow)
+  do not need it. Do not enable the schedule, create the Azure identity (a user-assigned managed
+  identity: the IISc tenant forbids app registrations), its role, or GitHub secrets/variables
+  without the owner's approval. No HTTP endpoint may start downloads or imports.
 - Statistics engine: `backend/app/services/stats/` (pure rules + read-only SQL). Verify
   changes with `python -m app.services.stats.reconcile` (internal checks must be 0).
 - Raw datasets live in `data/raw/` (gitignored). Never commit them.
@@ -90,8 +91,9 @@ Public name (since 2026-10-27): **Cricket Atlas**, used on the website and in us
   focus, alt text, and layouts that work from 390 px phones up to desktop.
 
 ## Production (deployed 2026-10-17; IPL added 2026-10-18; Batter vs Bowler and account management 2026-10-31)
-- Scheduled Cricsheet updates are **off** in production: no Azure identity for the workflow's
-  firewall step exists yet, and the GitHub variable/secret are not set (needs the owner's approval).
+- Scheduled Cricsheet updates are **off** in production: the workflow's Azure identity, role and
+  GitHub secrets/variables are prepared in `docs/deployment.md` ("Azure identity for the workflow")
+  but not created (needs the owner's approval).
   Password-reset email is disabled (no provider).
 - Live: backend and frontend commit `0867e20`, schema `0007`. Production has 8,361
   matches: Test 896, ODI 2,596, T20I 3,626 and IPL 1,243. The rollout record and recovery
