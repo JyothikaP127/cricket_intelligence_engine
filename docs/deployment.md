@@ -236,7 +236,8 @@ itself (the importer does), so deploying code ahead of its migration causes erro
 
 ## Automatic Cricsheet updates
 
-**Status: implemented; workflow ready but not enabled for production** (needs the Azure identity below and the owner's approval). What the update does,
+**Status: live.** Daily at 02:17 UTC since the owner set `CRICSHEET_UPDATES_ENABLED=true` on
+2026-10-31 (first scheduled run 2026-11-01), after the supervised update recorded below. What the update does,
 its checks and its audit trail: [data-sources.md §7a](data-sources.md#7a-automatic-updates).
 
 ### Scheduler: GitHub Actions
@@ -275,7 +276,7 @@ registered; identity `id-cricsheet-updates` (India South Central, client ID
 `af8e8b33-cd29-44ee-b21d-7265ccbfe8a7`); federated credential `github-main`; custom role
 "Cricket DB firewall rule operator" assigned on `ci-cricket-db` only (its only role assignment).
 GitHub: the four secrets below and `CRICSHEET_DB_FIREWALL=azure`; `CRICSHEET_UPDATES_ENABLED` is
-not set, so the schedule is off. No workflow has run yet.
+set to `true` by the owner on 2026-10-31 after the supervised update below.
 
 **OIDC subject.** This repository uses GitHub's immutable subject format (`gh api
 repos/JyothikaP127/cricket_intelligence_engine/actions/oidc/customization/sub`), which includes

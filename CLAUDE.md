@@ -70,7 +70,7 @@ Public name (since 2026-10-27): **Cricket Atlas**, used on the website and in us
   source files of imported matches are only recorded (`source_match_changes`) until an
   administrator applies or dismisses them. The GitHub Actions workflow's daily schedule runs only
   when the repository variable `CRICSHEET_UPDATES_ENABLED` is `true`; manual runs (Run workflow)
-  do not need it. Do not enable the schedule, create the Azure identity (a user-assigned managed
+  do not need it. Do not change the schedule, recreate the Azure identity (a user-assigned managed
   identity: the IISc tenant forbids app registrations), its role, or GitHub secrets/variables
   without the owner's approval. No HTTP endpoint may start downloads or imports.
 - Statistics engine: `backend/app/services/stats/` (pure rules + read-only SQL). Verify
@@ -91,11 +91,12 @@ Public name (since 2026-10-27): **Cricket Atlas**, used on the website and in us
   focus, alt text, and layouts that work from 390 px phones up to desktop.
 
 ## Production (deployed 2026-10-17; IPL added 2026-10-18; Batter vs Bowler and account management 2026-10-31)
-- Scheduled Cricsheet updates are **off** in production (`CRICSHEET_UPDATES_ENABLED` unset). The
+- Scheduled Cricsheet updates are **on** in production since 2026-10-31 (owner set
+  `CRICSHEET_UPDATES_ENABLED=true`; daily 02:17 UTC, first scheduled run 2026-11-01). The
   workflow's managed identity `id-cricsheet-updates` (firewall-rule role on `ci-cricket-db` only),
   GitHub secrets and `CRICSHEET_DB_FIREWALL=azure` exist since 2026-10-31. The first supervised
-  update ran on 2026-10-31 (31 new matches; record in `docs/deployment.md`). Enabling the schedule
-  needs the owner's approval.
+  update ran on 2026-10-31 (31 new matches; record in `docs/deployment.md`). Check runs with
+  `python -m app.ingest status` (needs production access) or the Actions tab.
   Password-reset email is disabled (no provider).
 - Live: backend and frontend commit `0867e20`, schema `0007`. Production has 8,392
   matches: Test 897, ODI 2,607, T20I 3,645 and IPL 1,243 (after the first automatic update,
