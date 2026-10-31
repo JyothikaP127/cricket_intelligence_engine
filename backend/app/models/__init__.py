@@ -1,5 +1,6 @@
 """ORM models. Import every model here so Alembic autogenerate can see it."""
 
+from app.models.data_update import DataUpdateRun, SourceMatchChange
 from app.models.delivery import (
     Delivery,
     DeliveryReplacement,
@@ -17,6 +18,7 @@ from app.models.similarity import PlayerFormatFeatures, SimilarityBuild
 from app.models.user import (
     AuthAttempt,
     FavoritePlayer,
+    PasswordResetToken,
     RefreshToken,
     SavedComparison,
     User,
@@ -25,6 +27,7 @@ from app.models.user import (
 
 __all__ = [
     "AuthAttempt",
+    "DataUpdateRun",
     "Delivery",
     "DeliveryReplacement",
     "DeliveryReview",
@@ -38,6 +41,7 @@ __all__ = [
     "MatchAward",
     "MatchOfficial",
     "MatchPlayer",
+    "PasswordResetToken",
     "Person",
     "PersonAlias",
     "PersonIdentifier",
@@ -45,6 +49,7 @@ __all__ = [
     "RefreshToken",
     "SavedComparison",
     "SimilarityBuild",
+    "SourceMatchChange",
     "Team",
     "User",
     "UserSession",

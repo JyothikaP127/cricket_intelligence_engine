@@ -4,6 +4,11 @@ download  Fetch Cricsheet archives and register files into DATA_RAW_DIR/cricshee
 validate  Check archives and selected matches without touching the database
 import    Load selected matches into the database (idempotent)
 report    Regenerate the data-quality report for an import run
+update    Check Cricsheet for changed archives and import new matches (scheduled daily)
+status    Show the automatic update history and what needs attention
+changes   List, apply or dismiss Cricsheet changes to matches that are already imported
+
+Exit codes: 0 success, 1 failure, 2 usage/configuration error, 3 another update is running.
 """
 
 import argparse
@@ -23,7 +28,19 @@ from app.ingest.formats import parse_formats
 from app.ingest.pipeline import Selection, latest_run_id, run_import, run_validate
 from app.ingest.report import build_report, database_checks, write_report
 from app.ingest.sources import ATTRIBUTION, RAW_SUBDIR, sources_for
+from app.ingest.update import (
+    ChangeError,
+    UpdateBusy,
+    UpdateOptions,
+    apply_change,
+    dismiss_change,
+    list_changes,
+    run_update,
+    update_status,
+)
 from app.models import ImportIssue, ImportRun
+
+EXIT_BUSY = 3
 
 logger = logging.getLogger("app.ingest")
 
@@ -98,7 +115,78 @@ def build_parser() -> argparse.ArgumentParser:
 
     report = sub.add_parser("report", help="regenerate the report for an import run")
     report.add_argument("--run-id", type=int, help="import run ID (default: latest)")
+
+    upd = sub.add_parser("update", help="check Cricsheet and import new matches")
+    upd.add_argument("--formats", action="append", metavar="LIST")
+    upd.add_argument(
+        "--trigger",
+        choices=["manual", "schedule"],
+        default="manual",
+        help="recorded with the run (the scheduled workflow passes 'schedule')",
+    )
+    upd.add_argument("--timeout-minutes", type=int, default=60, metavar="N")
+    upd.add_argument(
+        "--check-only", action="store_true", help="report changed archives; import nothing"
+    )
+    upd.add_argument(
+        "--skip-similarity",
+        action="store_true",
+        help="do not rebuild similarity features afterwards (they are then reported as stale)",
+    )
+
+    sub.add_parser("status", help="show the automatic update status")
+
+    changes = sub.add_parser("changes", help="Cricsheet changes to imported matches")
+    actions = changes.add_subparsers(dest="action", required=True)
+    listing = actions.add_parser("list", help="list changes awaiting a decision")
+    listing.add_argument("--all", action="store_true", help="include decided changes")
+    for name, text in (
+        ("apply", "re-import the match from the new source file"),
+        ("dismiss", "keep the imported version"),
+    ):
+        action = actions.add_parser(name, help=text)
+        action.add_argument("change_id", type=int)
+        action.add_argument("--by", required=True, help="who decided (recorded)")
+        action.add_argument("--note", help="why (recorded)")
     return parser
+
+
+def _when(value) -> str:
+    return value.isoformat(timespec="seconds") if hasattr(value, "isoformat") else str(value)
+
+
+def _print_status(status: dict) -> None:
+    print(f"Schedule: {status['schedule']}; next check {status['next_scheduled_check']}")
+    print(f"Running now: {'yes' if status['running'] else 'no'}")
+    for label, key in (
+        ("Last attempt", "last_attempt"),
+        ("Last success", "last_success"),
+        ("Last import", "last_import"),
+    ):
+        run = status[key]
+        if run is None:
+            print(f"{label}: none")
+            continue
+        print(
+            f"{label}: run #{run['id']} ({run['trigger']}) {run['status']} at "
+            f"{_when(run['started_at'])}; new matches {run['matches_new']}, changed "
+            f"{run['matches_changed']}, rejected {run['matches_rejected']}"
+        )
+        rec = run.get("reconciliation")
+        if rec:
+            print(
+                f"  Reconciliation of new matches: {rec['matches']} matches, "
+                f"internal failures {rec['internal_failures']}, source discrepancies "
+                f"{len(rec.get('source_discrepancies', []))}"
+            )
+    print(f"Matches added in the last 30 days: {status['matches_added_last_30_days']}")
+    print(f"Source changes awaiting a decision: {status['pending_source_changes']}")
+    for run in status["recent_failures"]:
+        print(f"Recent failure: run #{run['id']} {run['status']}: {run['error_message']}")
+    for key, version in status["source_versions"].items():
+        print(
+            f"  {key:<7} {version.get('last_modified')}  sha256 {str(version.get('sha256'))[:12]}"
+        )
 
 
 def _selection(args: argparse.Namespace, settings: Settings) -> Selection:
@@ -239,6 +327,71 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Import run #{run_id} finished. Report: {md}")
             print(ATTRIBUTION)
             return 0
+
+        if args.command == "update":
+            engine = _engine(settings)
+            options = UpdateOptions(
+                formats=parse_formats(args.formats),
+                trigger=args.trigger,
+                timeout_minutes=args.timeout_minutes,
+                check_only=args.check_only,
+                build_similarity=not args.skip_similarity,
+            )
+            try:
+                result = run_update(engine, settings, options)
+            except UpdateBusy as exc:
+                print(f"error: {exc}; try again later", file=sys.stderr)
+                return EXIT_BUSY
+            print(f"Update run #{result.run_id}: {result.status}")
+            for key, info in result.sources.items():
+                print(f"  {key:<7} {info.get('status')}")
+            print(
+                f"New matches imported: {result.matches_new}; changed at source (held): "
+                f"{result.matches_changed}; rejected: {result.matches_rejected}; "
+                f"skipped: {max(result.matches_skipped, 0)}"
+            )
+            for warning in result.warnings:
+                print(f"warning: {warning}")
+            if result.error:
+                print(f"error: {result.error}", file=sys.stderr)
+            print(ATTRIBUTION)
+            return 1 if result.status == "failed" else 0
+
+        if args.command == "status":
+            _print_status(update_status(_engine(settings)))
+            return 0
+
+        if args.command == "changes":
+            engine = _engine(settings)
+            try:
+                if args.action == "list":
+                    rows = list_changes(engine, include_decided=args.all)
+                    if not rows:
+                        print("No source changes" + ("" if args.all else " awaiting a decision"))
+                    for row in rows:
+                        kind = "material" if row["material"] else "metadata only"
+                        print(
+                            f"#{row['id']} match {row['source_match_id']} ({row['format']}) "
+                            f"{row['status']}, {kind}, seen {_when(row['last_seen_at'])}"
+                        )
+                        for field_name, diff in list(row["differences"].items())[:12]:
+                            print(f"    {field_name}: {diff}")
+                    return 0
+                if args.action == "apply":
+                    done = apply_change(engine, settings, args.change_id, args.by, args.note)
+                    print(
+                        f"Applied change #{args.change_id} (import run #{done['import_run_id']});"
+                        f" similarity: {done['similarity']}"
+                    )
+                    return 0
+                dismiss_change(engine, args.change_id, args.by, args.note)
+                print(f"Dismissed change #{args.change_id}; the imported version is kept")
+                return 0
+            except UpdateBusy as exc:
+                print(f"error: {exc}; try again later", file=sys.stderr)
+                return EXIT_BUSY
+            except ChangeError as exc:
+                raise CliError(str(exc)) from None
 
         if args.command == "report":
             engine = _engine(settings)

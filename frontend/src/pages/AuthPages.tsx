@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { ApiError } from "../api/client";
+import { auth } from "../api/endpoints";
 import { safeNext, useAuth } from "../auth/AuthContext";
 import {
   Card,
@@ -22,9 +23,15 @@ function apiFieldErrors(error: unknown): string[] {
   return (error.details as { msg?: string }[]).map((d) => d.msg ?? "").filter(Boolean);
 }
 
-function FormError({ error }: { error: unknown }) {
+const INLINE_ERROR_STATUSES = [400, 401, 403, 409, 422, 429];
+
+/** API errors a form can explain inline (others fall back to the generic error state). */
+export function FormError({ error }: { error: unknown }) {
   if (!error) return null;
-  if (error instanceof ApiError && [401, 409, 422, 429].includes(error.status)) {
+  if (
+    error instanceof ApiError &&
+    (INLINE_ERROR_STATUSES.includes(error.status) || error.code === "email_unavailable")
+  ) {
     const details = apiFieldErrors(error);
     return (
       <div
@@ -81,6 +88,11 @@ export function LoginPage() {
             <Notice tone="warning">Your session has ended. Please log in again.</Notice>
           </div>
         )}
+        {params.get("reset") === "done" && (
+          <div className="mb-4">
+            <Notice>Your password was changed. Log in with your new password.</Notice>
+          </div>
+        )}
         {params.get("next") && !expired && (
           <p className="mb-4 text-sm text-slate-600">Log in to continue.</p>
         )}
@@ -100,9 +112,14 @@ export function LoginPage() {
             />
           </div>
           <div>
-            <label htmlFor="login-password" className={labelClass}>
-              Password
-            </label>
+            <div className="flex items-baseline justify-between gap-2">
+              <label htmlFor="login-password" className={labelClass}>
+                Password
+              </label>
+              <Link className="text-sm font-medium text-pitch-800 underline" to="/forgot-password">
+                Forgot password?
+              </Link>
+            </div>
             <input
               id="login-password"
               type="password"
@@ -136,14 +153,34 @@ export function LoginPage() {
   );
 }
 
-export function registerProblems(email: string, password: string, confirm: string): string[] {
+/** Client-side checks for a new password (the API applies the full policy). */
+export function newPasswordProblems(password: string, confirm: string): string[] {
   const problems: string[] = [];
-  if (!EMAIL.test(email.trim())) problems.push("Enter a valid email address.");
   if (password.length < MIN_PASSWORD) problems.push(`Use at least ${MIN_PASSWORD} characters.`);
   if (password && password.trim() !== password)
     problems.push("Do not start or end the password with spaces.");
   if (confirm !== password) problems.push("The passwords do not match.");
   return problems;
+}
+
+export function registerProblems(email: string, password: string, confirm: string): string[] {
+  const problems: string[] = [];
+  if (!EMAIL.test(email.trim())) problems.push("Enter a valid email address.");
+  return [...problems, ...newPasswordProblems(password, confirm)];
+}
+
+export function ProblemList({ problems }: { problems: string[] }) {
+  if (!problems.length) return null;
+  return (
+    <ul
+      role="alert"
+      className="list-disc rounded-lg border border-red-200 bg-red-50 py-2 pl-8 pr-3 text-sm text-red-900"
+    >
+      {problems.map((p) => (
+        <li key={p}>{p}</li>
+      ))}
+    </ul>
+  );
 }
 
 export function RegisterPage() {
@@ -243,16 +280,7 @@ export function RegisterPage() {
               onChange={(e) => setConfirm(e.target.value)}
             />
           </div>
-          {touched && problems.length > 0 && (
-            <ul
-              role="alert"
-              className="list-disc rounded-lg border border-red-200 bg-red-50 py-2 pl-8 pr-3 text-sm text-red-900"
-            >
-              {problems.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-          )}
+          {touched && <ProblemList problems={problems} />}
           <FormError error={error} />
           <button type="submit" className={`${buttonClass} w-full`} disabled={busy}>
             {busy ? "Creating account…" : "Create account"}
@@ -264,6 +292,204 @@ export function RegisterPage() {
             Log in
           </Link>
         </p>
+      </Card>
+    </div>
+  );
+}
+
+export function ForgotPasswordPage() {
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const valid = EMAIL.test(email.trim());
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!valid) return;
+    setError(null);
+    setBusy(true);
+    try {
+      setMessage((await auth.requestPasswordReset(email.trim())).message);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-md">
+      <PageHeader
+        title="Forgot your password?"
+        subtitle="Enter your email and we will send you a link to choose a new one."
+        crumbs={[{ label: "Log in", to: "/login" }, { label: "Forgot password" }]}
+      />
+      <Card>
+        {message ? (
+          <div className="space-y-4">
+            <Notice title="Check your email">{message}</Notice>
+            <Link className="text-sm font-medium text-pitch-800 underline" to="/login">
+              Back to log in
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={submit} className="space-y-4" noValidate>
+            <div>
+              <label htmlFor="forgot-email" className={labelClass}>
+                Email
+              </label>
+              <input
+                id="forgot-email"
+                type="email"
+                autoComplete="email"
+                required
+                className={inputClass}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
+            <FormError error={error} />
+            <button type="submit" className={`${buttonClass} w-full`} disabled={busy || !valid}>
+              {busy ? "Sending…" : "Send reset link"}
+            </button>
+            <p className="text-sm text-slate-600">
+              Remembered it?{" "}
+              <Link className="font-medium text-pitch-800 underline" to="/login">
+                Log in
+              </Link>
+            </p>
+          </form>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/** The reset token travels in the URL fragment (never sent to any server). */
+export function readResetToken(hash: string): string | null {
+  const token = new URLSearchParams(hash.replace(/^#/, "")).get("token");
+  return token && /^[A-Za-z0-9_-]{20,200}$/.test(token) ? token : null;
+}
+
+export function ResetPasswordPage() {
+  const { status, forgetSession } = useAuth();
+  const navigate = useNavigate();
+  const [token] = useState(() => readResetToken(window.location.hash));
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [touched, setTouched] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const problems = newPasswordProblems(password, confirm);
+
+  // Remove the token from the address bar and browser history once it has been read.
+  useEffect(() => {
+    if (window.location.hash) {
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+    }
+  }, []);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setTouched(true);
+    setError(null);
+    if (problems.length || !token) return;
+    setBusy(true);
+    try {
+      await auth.confirmPasswordReset(token, password);
+      if (status === "authenticated") forgetSession(); // the server ended every session
+      navigate("/login?reset=done", { replace: true });
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const unusable = !token || (error instanceof ApiError && error.code === "invalid_reset_token");
+  return (
+    <div className="mx-auto max-w-md">
+      <PageHeader
+        title="Choose a new password"
+        crumbs={[{ label: "Log in", to: "/login" }, { label: "Reset password" }]}
+      />
+      <Card>
+        {unusable ? (
+          <div className="space-y-4">
+            <Notice tone="warning" title="This reset link cannot be used">
+              It may be incomplete, expired or already used. Each link works once, for a limited
+              time.
+            </Notice>
+            <Link className="font-medium text-pitch-800 underline" to="/forgot-password">
+              Request a new link
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={submit} className="space-y-4" noValidate>
+            <p className="text-sm text-slate-600">
+              After the change you will be signed out on every device.
+            </p>
+            <div>
+              <label htmlFor="reset-password" className={labelClass}>
+                New password
+              </label>
+              <input
+                id="reset-password"
+                type="password"
+                autoComplete="new-password"
+                className={inputClass}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                aria-describedby="reset-password-hint"
+              />
+              <p id="reset-password-hint" className="mt-1 text-xs text-slate-600">
+                At least {MIN_PASSWORD} characters; avoid common passwords and your email name.
+              </p>
+            </div>
+            <div>
+              <label htmlFor="reset-confirm" className={labelClass}>
+                Confirm new password
+              </label>
+              <input
+                id="reset-confirm"
+                type="password"
+                autoComplete="new-password"
+                className={inputClass}
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+              />
+            </div>
+            {touched && <ProblemList problems={problems} />}
+            <FormError error={error} />
+            <button type="submit" className={`${buttonClass} w-full`} disabled={busy}>
+              {busy ? "Saving…" : "Set new password"}
+            </button>
+          </form>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+export function AccountDeletedPage() {
+  const { status, forgetSession } = useAuth();
+  const location = useLocation();
+  const deleted = (location.state as { accountDeleted?: boolean } | null)?.accountDeleted;
+  useEffect(() => {
+    if (deleted && status === "authenticated") forgetSession();
+  }, [deleted, status, forgetSession]);
+  return (
+    <div className="mx-auto max-w-md">
+      <PageHeader title="Account deleted" crumbs={[{ label: "Home", to: "/" }]} />
+      <Card>
+        <p className="text-sm text-slate-700">
+          Your account, favourite players and saved comparisons have been permanently deleted, and
+          you have been signed out everywhere. Cricket statistics remain available to everyone.
+        </p>
+        <Link className={`${buttonClass} mt-4`} to="/">
+          Go to the home page
+        </Link>
       </Card>
     </div>
   );

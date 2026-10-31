@@ -113,7 +113,15 @@ class Downloader:
     ) -> list[DownloadResult]:
         return [self.download(source, mode) for source in sources]
 
-    def download(self, source: SourceFile, mode: DownloadMode = "missing") -> DownloadResult:
+    def download(
+        self,
+        source: SourceFile,
+        mode: DownloadMode = "missing",
+        validators: dict[str, str | None] | None = None,
+    ) -> DownloadResult:
+        """``validators`` (``last_modified``/``etag`` of the last processed version, e.g. from
+        the database) make an ``update`` request conditional even without a local copy; a 304
+        then means "unchanged since that version" and nothing is downloaded."""
         self.directory.mkdir(parents=True, exist_ok=True)
         destination = self.directory / source.filename
         manifest = self.read_manifest()
@@ -140,11 +148,12 @@ class Downloader:
             )
 
         headers: dict[str, str] = {}
-        if mode == "update" and existing_valid:
-            if entry.get("last_modified"):
-                headers["If-Modified-Since"] = entry["last_modified"]
-            if entry.get("etag"):
-                headers["If-None-Match"] = entry["etag"]
+        known = validators if validators is not None else (entry if existing_valid else {})
+        if mode == "update":
+            if known.get("last_modified"):
+                headers["If-Modified-Since"] = known["last_modified"]
+            if known.get("etag"):
+                headers["If-None-Match"] = known["etag"]
 
         url = f"{self.base_url}/{source.path}"
         partial = destination.with_name(destination.name + ".part")
@@ -161,8 +170,8 @@ class Downloader:
                     source.filename,
                     "not_modified",
                     "server copy unchanged",
-                    destination.stat().st_size,
-                    entry.get("sha256"),
+                    destination.stat().st_size if existing_valid else None,
+                    entry.get("sha256") if existing_valid else None,
                 )
             description = validate_source_file(source, partial)
         except (DownloadError, ArchiveError) as exc:

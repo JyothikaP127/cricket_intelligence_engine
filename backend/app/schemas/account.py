@@ -66,6 +66,38 @@ class SessionResponse(BaseModel):
     session_expires_at: datetime | None = None
 
 
+class PasswordResetRequest(StrictBody):
+    email: str = Field(max_length=254, examples=["fan@example.com"])
+
+    @field_validator("email")
+    @classmethod
+    def _normalise_email(cls, value: str) -> str:
+        return normalise_email(value)
+
+
+class PasswordResetAccepted(BaseModel):
+    message: str = Field(description="The same text whether or not the email has an account")
+
+
+class PasswordResetConfirm(StrictBody):
+    token: str = Field(min_length=20, max_length=200, repr=False)
+    password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH, repr=False)
+
+
+class ChangePasswordRequest(StrictBody):
+    current_password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH, repr=False)
+    new_password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH, repr=False)
+
+
+class ChangePasswordResult(BaseModel):
+    other_sessions_ended: int = Field(description="Sessions on other devices that were ended")
+
+
+class DeleteAccountRequest(StrictBody):
+    password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH, repr=False)
+    confirm: Literal["DELETE"] = Field(description='Must be exactly "DELETE"')
+
+
 # --- favourites ----------------------------------------------------------------------------------
 
 

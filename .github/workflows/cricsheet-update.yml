@@ -1,0 +1,102 @@
+# Daily check for new Cricsheet matches: python -m app.ingest update (backend/app/ingest/update.py).
+#
+# DISABLED until the repository variable CRICSHEET_UPDATES_ENABLED is set to "true"
+# (Settings > Secrets and variables > Actions > Variables). Setup, costs and how to switch it
+# off again: docs/deployment.md, "Automatic Cricsheet updates".
+#
+# Required secret: CRICSHEET_DATABASE_URL (the app role's URL with sslmode=require).
+# Optional: CRICSHEET_DB_FIREWALL=azure (variable) plus AZURE_CLIENT_ID, AZURE_TENANT_ID and
+# AZURE_SUBSCRIPTION_ID (secrets) to open a temporary firewall rule for this runner only.
+name: Cricsheet update
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # daily at 02:17 UTC (off the hour: GitHub may delay busy slots)
+  workflow_dispatch:
+    inputs:
+      formats:
+        description: "Formats, comma-separated (test, odi, t20i, ipl)"
+        default: "test,odi,t20i,ipl"
+        required: true
+      check_only:
+        description: "Only report which archives changed (import nothing)"
+        type: boolean
+        default: false
+
+# Never two runs at once (the database advisory lock also guards manual runs elsewhere).
+concurrency:
+  group: cricsheet-update
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # Azure login with OpenID Connect; no Azure password is stored
+
+jobs:
+  update:
+    if: vars.CRICSHEET_UPDATES_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: ${{ secrets.CRICSHEET_DATABASE_URL }}
+      IMPORT_FROM_DATE: "2000-01-01"
+      FORMATS: ${{ inputs.formats || 'test,odi,t20i,ipl' }}
+      CHECK_ONLY: ${{ inputs.check_only && '--check-only' || '' }}
+      TRIGGER: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
+      RULE: gha-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Azure login (temporary firewall rule only)
+        if: vars.CRICSHEET_DB_FIREWALL == 'azure'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Open the database firewall for this runner
+        if: vars.CRICSHEET_DB_FIREWALL == 'azure'
+        run: |
+          ip="$(curl -fsS https://api.ipify.org)"
+          az postgres flexible-server firewall-rule create \
+            --resource-group rg-cricket-intelligence --name ci-cricket-db \
+            --rule-name "$RULE" --start-ip-address "$ip" --end-ip-address "$ip" --output none
+
+      - name: Update from Cricsheet
+        env:
+          DATA_RAW_DIR: ${{ runner.temp }}/cricsheet
+          DATA_PROCESSED_DIR: ${{ runner.temp }}/processed
+        run: |
+          set +e
+          python -m app.ingest update --trigger "$TRIGGER" --timeout-minutes 75 \
+            --formats "$FORMATS" $CHECK_ONLY
+          code=$?
+          if [ "$code" -eq 3 ]; then
+            echo "::notice::Another update is running; this run was skipped."
+            exit 0
+          fi
+          exit "$code"
+
+      - name: Update status
+        if: always()
+        run: python -m app.ingest status
+
+      - name: Close the database firewall
+        if: always() && vars.CRICSHEET_DB_FIREWALL == 'azure'
+        run: |
+          az postgres flexible-server firewall-rule delete \
+            --resource-group rg-cricket-intelligence --name ci-cricket-db \
+            --rule-name "$RULE" --yes --output none

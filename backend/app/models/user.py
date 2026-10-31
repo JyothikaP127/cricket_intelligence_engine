@@ -2,8 +2,10 @@
 
 Security notes:
 - Passwords are stored only as Argon2id hashes (``password_hash``); never returned by the API.
-- Refresh tokens are stored only as SHA-256 hashes of 256-bit random values.
-- Every user-owned row references ``users.id`` and is deleted with the user.
+- Refresh tokens and password-reset tokens are stored only as SHA-256 hashes of 256-bit random
+  values.
+- Every user-owned row references ``users.id`` and is deleted with the user. No shared cricket
+  table references ``users``, so deleting an account never touches cricket data.
 """
 
 import uuid
@@ -78,12 +80,24 @@ class RefreshToken(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+#: Rate-limit counters kept in ``auth_attempts`` (keys are hashed, never raw emails or IPs).
+AUTH_ATTEMPT_KINDS = (
+    "login_email",
+    "login_ip",
+    "register_ip",
+    "reset_email",  # password-reset requests per email
+    "reset_ip",  # password-reset requests per IP
+    "reset_confirm_ip",  # failed reset-link redemptions per IP
+    "reauth_user",  # wrong current password (change password, delete account) per user
+)
+
+
 class AuthAttempt(Base):
-    """Login/registration attempts for rate limiting (keys are SHA-256 hashes, not raw values)."""
+    """Rate-limit events (keys are SHA-256 hashes, not raw values)."""
 
     __tablename__ = "auth_attempts"
     __table_args__ = (
-        CheckConstraint("kind IN ('login_email', 'login_ip', 'register_ip')", name="kind_valid"),
+        CheckConstraint(f"kind IN {AUTH_ATTEMPT_KINDS}", name="kind_valid"),
         Index("ix_auth_attempts_lookup", "kind", "key_hash", "created_at"),
     )
 
@@ -91,6 +105,21 @@ class AuthAttempt(Base):
     kind: Mapped[str] = mapped_column(String(16))
     key_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PasswordResetToken(Base):
+    """A single-use password-reset link. Only the SHA-256 hash of the 256-bit token is stored;
+    a newer request, a successful reset and account deletion all remove a user's tokens."""
+
+    __tablename__ = "password_reset_tokens"
+    __table_args__ = (Index("ix_password_reset_tokens_user_id", "user_id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class FavoritePlayer(Base):

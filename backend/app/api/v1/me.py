@@ -1,4 +1,4 @@
-"""The current user's favourites and saved comparisons.
+"""The current user's favourites, saved comparisons, password and account deletion.
 
 Identity always comes from the session cookie, never from the request. Every query filters by
 the current user's ID, and records owned by other users answer 404 (not 403), so IDs of other
@@ -11,16 +11,20 @@ from fastapi import APIRouter, Path, Response
 from sqlalchemy import Connection, delete, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from app.api.deps import DbConnection
+from app.api.deps import DbConnection, SettingsDep
 from app.api.v1.common import PLAYER_ID_PATTERN, applied_filters, pagination, player_ref
 from app.api.v1.compare import run_comparison
 from app.api.v1.params import FormatName, PageDep, Phase, StatsQuery
-from app.auth.http import CurrentUserDep
+from app.auth import service
+from app.auth.http import CurrentUserDep, clear_session_cookies
 from app.core.errors import ApiError
 from app.models import FavoritePlayer, Match, MatchPlayer, Person, SavedComparison
 from app.schemas.account import (
+    ChangePasswordRequest,
+    ChangePasswordResult,
     ComparisonConfig,
     ComparisonPatch,
+    DeleteAccountRequest,
     FavoriteListResponse,
     FavoriteOut,
     FavoriteResult,
@@ -333,3 +337,47 @@ def comparison_result(
         conn, row.player_a_id, row.player_b_id, query, Phase(row.phase) if row.phase else None
     )
     return SavedComparisonResult(saved=_out(conn, row), result=result)
+
+
+# --- password and account ------------------------------------------------------------------------
+
+
+@router.post(
+    "/password",
+    response_model=ChangePasswordResult,
+    responses={422: {"model": ErrorResponse}, 429: {"model": ErrorResponse}},
+    summary="Change my password",
+)
+def change_password(
+    body: ChangePasswordRequest, current: CurrentUserDep, conn: DbConnection, settings: SettingsDep
+) -> ChangePasswordResult:
+    """Needs the current password (403 `incorrect_password`, limited per account: 429). The
+    new password follows the registration rules (422 `weak_password`). Every other session of
+    the account ends; this one stays signed in."""
+    ended = service.change_password(
+        conn,
+        settings,
+        user_id=current.user.id,
+        session_id=current.session_id,
+        current_password=body.current_password,
+        new_password=body.new_password,
+    )
+    return ChangePasswordResult(other_sessions_ended=ended)
+
+
+@router.post(
+    "/delete-account",
+    status_code=204,
+    responses={422: {"model": ErrorResponse}, 429: {"model": ErrorResponse}},
+    summary="Delete my account permanently",
+)
+def delete_account(
+    body: DeleteAccountRequest, current: CurrentUserDep, conn: DbConnection, settings: SettingsDep
+) -> Response:
+    """Needs the current password and `"confirm": "DELETE"`. Deletes the account, its
+    favourites, saved comparisons, sessions and reset links in one transaction and clears the
+    session cookies. Cricket data and other accounts are not affected. Cannot be undone."""
+    service.delete_account(conn, settings, user_id=current.user.id, password=body.password)
+    result = Response(status_code=204)
+    clear_session_cookies(result, settings)
+    return result

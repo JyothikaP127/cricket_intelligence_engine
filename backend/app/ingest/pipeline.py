@@ -13,13 +13,13 @@ import re
 import traceback
 import zipfile
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from sqlalchemy import Engine, func, insert, select, update
+from sqlalchemy import Connection, Engine, func, insert, select, update
 
 from app.ingest.archive import ArchiveError, inspect_archive, iter_match_bytes
 from app.ingest.identity import Register, load_register
@@ -165,9 +165,16 @@ def _suggest_candidates(issues: list[Issue], register: Register | None) -> None:
 
 
 def discover(
-    raw_dir: Path, selection: Selection, stats: RunStats, register: Register | None = None
+    raw_dir: Path,
+    selection: Selection,
+    stats: RunStats,
+    register: Register | None = None,
+    member_filter: Callable[[str], bool] | None = None,
 ) -> Iterator[Candidate]:
-    """Yield validated, selected matches (rejected ones are recorded in ``stats``)."""
+    """Yield validated, selected matches (rejected ones are recorded in ``stats``).
+
+    ``member_filter(source_match_id)`` restricts which archive members are read at all (the
+    automatic update passes the IDs that are not imported yet)."""
     seen: set[str] = set()
     for fmt in selection.formats:
         source = ARCHIVES[fmt]
@@ -222,6 +229,8 @@ def discover(
                 )
                 continue
             seen.add(match_id)
+            if member_filter is not None and not member_filter(match_id):
+                continue
             indexed = readme_index.get(match_id)
             if indexed is not None and not selection.contains(indexed):
                 stats.skipped_out_of_range[str(fmt)] += 1
@@ -377,41 +386,48 @@ def _finalise_run(
     engine: Engine, run_id: int, stats: RunStats, status: str, error: str | None
 ) -> None:
     with engine.begin() as conn:
-        if stats.issues:
-            conn.execute(
-                insert(ImportIssue),
-                [
-                    {
-                        "import_run_id": run_id,
-                        "severity": i.severity,
-                        "code": i.code,
-                        "source_file": i.source_file,
-                        "source_match_id": i.source_match_id,
-                        "message": i.message,
-                        "context": i.context,
-                    }
-                    for i in stats.issues
-                ],
-            )
+        write_run_results(conn, run_id, stats, status, error)
+
+
+def write_run_results(
+    conn: Connection, run_id: int, stats: RunStats, status: str, error: str | None
+) -> None:
+    """Store a run's issues and counters on its ``import_runs`` row (caller's transaction)."""
+    if stats.issues:
         conn.execute(
-            update(ImportRun)
-            .where(ImportRun.id == run_id)
-            .values(
-                status=status,
-                finished_at=func.now(),
-                error_message=error,
-                files_processed=sum(1 for f in stats.files.values() if f["status"] == "validated"),
-                files_skipped=sum(1 for f in stats.files.values() if f["status"] != "validated"),
-                matches_discovered=sum(stats.discovered.values()),
-                matches_selected=sum(stats.selected.values()),
-                matches_inserted=stats.loaded["inserted"],
-                matches_updated=stats.loaded["updated"],
-                matches_unchanged=stats.loaded["unchanged"],
-                matches_rejected=sum(stats.rejected.values()),
-                deliveries_loaded=stats.deliveries_loaded,
-                summary=stats.as_dict(),
-            )
+            insert(ImportIssue),
+            [
+                {
+                    "import_run_id": run_id,
+                    "severity": i.severity,
+                    "code": i.code,
+                    "source_file": i.source_file,
+                    "source_match_id": i.source_match_id,
+                    "message": i.message,
+                    "context": i.context,
+                }
+                for i in stats.issues
+            ],
         )
+    conn.execute(
+        update(ImportRun)
+        .where(ImportRun.id == run_id)
+        .values(
+            status=status,
+            finished_at=func.now(),
+            error_message=error,
+            files_processed=sum(1 for f in stats.files.values() if f["status"] == "validated"),
+            files_skipped=sum(1 for f in stats.files.values() if f["status"] != "validated"),
+            matches_discovered=sum(stats.discovered.values()),
+            matches_selected=sum(stats.selected.values()),
+            matches_inserted=stats.loaded["inserted"],
+            matches_updated=stats.loaded["updated"],
+            matches_unchanged=stats.loaded["unchanged"],
+            matches_rejected=sum(stats.rejected.values()),
+            deliveries_loaded=stats.deliveries_loaded,
+            summary=stats.as_dict(),
+        )
+    )
 
 
 def latest_run_id(engine: Engine) -> int | None:

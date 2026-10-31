@@ -292,6 +292,14 @@ fielded count towards their batting, bowling and fielding).
     with the deliveries, so the target field is the likely error.
   Neither can be resolved from the source, so both remain documented warnings. The engine reports
   the totals the ball-by-ball data supports.
+- **Automatic updates** (data-sources.md §7a) run the same reconciliation on every batch of new
+  matches *inside the import transaction*: the batch is committed only if every internal check
+  passes, so published statistics never include an unreconciled match. Source-field
+  discrepancies in new matches are recorded as warnings, as above. No statistic is cached:
+  career, format, split and batter-v-bowler figures are recomputed from the deliveries on every
+  request, so they include new matches as soon as they are committed, and IPL matches stay out
+  of international totals by the same format rules (§11). Similarity features (§14) are the only
+  derived table; the update rebuilds them for the formats that gained matches.
 
 ## 13. Known limitations
 

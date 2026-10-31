@@ -58,6 +58,20 @@ Public name (since 2026-10-27): **Cricket Atlas**, used on the website and in us
 - Accounts (Phase 7): design in `docs/security.md`. Never return or log password hashes or
   tokens; scope every `/me` query by user ID (other users' rows are 404); unsafe account
   requests need `X-CSRF-Token`; saved comparisons store configuration only.
+- Account management (migration `0007`, local only so far): password reset (hashed single-use
+  tokens in `password_reset_tokens`, link token in the URL fragment, the same 202 for every
+  email), change password (keeps this session, revokes the others) and delete account (password +
+  "DELETE"; explicit per-table deletes of user-owned rows in one transaction, never shared cricket
+  data). Wrong current passwords are 403, not 401. Email: `EMAIL_BACKEND` = `disabled` (default),
+  `file` (development outbox) or `smtp`; no provider is chosen or paid for yet (comparison in
+  `docs/security.md`). Never put SMTP credentials in Git.
+- Automatic updates: `python -m app.ingest update|status|changes` (`backend/app/ingest/update.py`,
+  docs/data-sources.md §7a). New matches are imported and reconciled in one transaction; changed
+  source files of imported matches are only recorded (`source_match_changes`) until an
+  administrator applies or dismisses them. The daily GitHub Actions workflow is disabled unless
+  the repository variable `CRICSHEET_UPDATES_ENABLED` is `true`; do not enable it, or create the
+  Azure service principal or firewall automation, without the owner's approval. No HTTP endpoint
+  may start downloads or imports.
 - Statistics engine: `backend/app/services/stats/` (pure rules + read-only SQL). Verify
   changes with `python -m app.services.stats.reconcile` (internal checks must be 0).
 - Raw datasets live in `data/raw/` (gitignored). Never commit them.
@@ -76,6 +90,8 @@ Public name (since 2026-10-27): **Cricket Atlas**, used on the website and in us
   focus, alt text, and layouts that work from 390 px phones up to desktop.
 
 ## Production (deployed 2026-10-17; IPL added 2026-10-18; Batter vs Bowler 2026-10-31)
+- Not yet deployed: migration `0007` and account management / automatic updates (release steps in
+  `docs/deployment.md`, "Account management release"). Scheduled updates are off in production.
 - Live: backend and frontend commit `15d8f9f`, schema `0006`. Production has 8,361
   matches: Test 896, ODI 2,596, T20I 3,626 and IPL 1,243. The rollout record and recovery
   procedure are in `docs/deployment.md`.
@@ -114,7 +130,8 @@ Public name (since 2026-10-27): **Cricket Atlas**, used on the website and in us
   `python -m pytest -q`. DB tests use `TEST_DATABASE_URL` only; never reset the dev database.
 - Frontend (`frontend/`): `npm run typecheck`, `npm run lint`, `npm run format:check`,
   `npm test`, `npm run build`.
-- Data: `python -m app.services.stats.reconcile` (0 internal failures; `--format IPL` for the IPL),
+- Data: `python -m app.ingest status` (automatic update history and pending source changes),
+  `python -m app.services.stats.reconcile` (0 internal failures; `--format IPL` for the IPL),
   `python scripts/check_ipl_identities.py` and `python scripts/compare_databases.py` (read-only
   comparison of local and production).
 

@@ -222,6 +222,13 @@ wickets by player, match players by person, matches by format + start date).
 - Recovery: rerunning the same command is always safe; it inserts only what is missing and
   skips what is unchanged. A run left `running` (e.g. after a crash) has no effect on data
   integrity and can be ignored. Use `--force-reload` to rewrite every selected match.
+- **Automatic updates** (`update.py`, migration `0007`) reuse the same downloader, `discover()`,
+  validator, `MatchLoader` and reconciliation, but run the loader inside one caller-owned
+  transaction (a SAVEPOINT per match) so that new matches are committed only together with
+  their reconciliation and identity checks. Unlike a manual `import`, they never rewrite an
+  imported match whose source file changed: they record it in `source_match_changes` for an
+  administrator. A PostgreSQL advisory lock serialises runs; `data_update_runs` is the history.
+  See data-sources.md §7a.
 
 ## Statistics engine (Phase 4)
 
@@ -395,6 +402,11 @@ Full design and limitations: [security.md](security.md).
   in `src/pages/AuthPages.tsx` and `AccountPages.tsx`, and `components/AccountActions.tsx`
   (favourite toggle, save panel). The API client sends `credentials: "include"` and the
   in-memory CSRF token on writes.
+- **Account management (migration `0007`).** `password_reset_tokens` (hashed, single use),
+  `app/core/email.py` (disabled / file / SMTP backends) and `app/auth/emails.py` (the reset
+  message). Service functions `request_password_reset`, `confirm_password_reset`,
+  `change_password` and `delete_account`; pages `/forgot-password`, `/reset-password`,
+  `/account-deleted` and the Change password / Delete account sections of `/account`.
 
 ## Future features
 

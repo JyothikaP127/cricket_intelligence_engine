@@ -18,6 +18,15 @@ const LoginPage = lazy(() => import("./pages/AuthPages").then((m) => ({ default:
 const RegisterPage = lazy(() =>
   import("./pages/AuthPages").then((m) => ({ default: m.RegisterPage })),
 );
+const ForgotPasswordPage = lazy(() =>
+  import("./pages/AuthPages").then((m) => ({ default: m.ForgotPasswordPage })),
+);
+const ResetPasswordPage = lazy(() =>
+  import("./pages/AuthPages").then((m) => ({ default: m.ResetPasswordPage })),
+);
+const AccountDeletedPage = lazy(() =>
+  import("./pages/AuthPages").then((m) => ({ default: m.AccountDeletedPage })),
+);
 const AccountPage = lazy(() =>
   import("./pages/AccountPages").then((m) => ({ default: m.AccountPage })),
 );
@@ -45,6 +54,9 @@ export default function App() {
           <Route path="coverage" element={<CoveragePage />} />
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
+          <Route path="forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="reset-password" element={<ResetPasswordPage />} />
+          <Route path="account-deleted" element={<AccountDeletedPage />} />
           <Route
             path="account"
             element={

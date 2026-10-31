@@ -185,6 +185,8 @@ export const api = {
 
 export type SessionResponse = S["SessionResponse"];
 export type UserOut = S["UserOut"];
+export type PasswordResetAccepted = S["PasswordResetAccepted"];
+export type ChangePasswordResult = S["ChangePasswordResult"];
 export type FavoriteListResponse = S["FavoriteListResponse"];
 export type FavoriteOut = S["FavoriteOut"];
 export type FavoriteResult = S["FavoriteResult"];
@@ -218,6 +220,10 @@ export const auth = {
     }),
   logout: () => sessionRequest<void>("POST", "/auth/logout"),
   logoutAll: () => authRequest<void>("POST", "/auth/logout-all"),
+  requestPasswordReset: (email: string) =>
+    sessionRequest<PasswordResetAccepted>("POST", "/auth/password-reset/request", { email }),
+  confirmPasswordReset: (token: string, password: string) =>
+    sessionRequest<void>("POST", "/auth/password-reset/confirm", { token, password }),
 };
 
 export const me = {
@@ -238,6 +244,12 @@ export const me = {
   updateComparison: (id: number, changes: Partial<ComparisonConfig>) =>
     authRequest<SavedComparison>("PATCH", `/me/comparisons/${id}`, { body: changes }),
   deleteComparison: (id: number) => authRequest<void>("DELETE", `/me/comparisons/${id}`),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    authRequest<ChangePasswordResult>("POST", "/me/password", {
+      body: { current_password: currentPassword, new_password: newPassword },
+    }),
+  deleteAccount: (password: string) =>
+    authRequest<void>("POST", "/me/delete-account", { body: { password, confirm: "DELETE" } }),
 };
 
 // --- similarity (Phase 8) -----------------------------------------------------------------------

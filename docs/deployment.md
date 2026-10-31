@@ -234,6 +234,111 @@ itself (the importer does), so deploying code ahead of its migration causes erro
    visible warning ("These similarity results are out of date…") above the results, so stale
    results are never presented silently. Rebuilding clears it.
 
+## Automatic Cricsheet updates
+
+**Status: implemented and verified locally; not enabled for production.** What the update does,
+its checks and its audit trail: [data-sources.md §7a](data-sources.md#7a-automatic-updates).
+
+### Scheduler: GitHub Actions
+
+`.github/workflows/cricsheet-update.yml` runs `python -m app.ingest update` daily at 02:17 UTC
+(`SCHEDULE_CRON` in `backend/app/ingest/update.py`; a test keeps the two in sync) and on demand
+(**Actions → Cricsheet update → Run workflow**, with optional formats and "check only").
+
+- **Off by default.** The job runs only when the repository variable
+  `CRICSHEET_UPDATES_ENABLED` is `true`. To stop scheduled updates, set it to `false` (or delete
+  it) or disable the workflow in the Actions tab; nothing else needs to change. Turning it off
+  never affects the website or the data already imported.
+- **No overlap.** The workflow's `concurrency` group queues a second run, and the database
+  advisory lock also stops a manual run from overlapping (exit code 3, reported as a notice).
+- **Time limits.** The update stops itself after 75 minutes (`--timeout-minutes`; everything not
+  yet committed is rolled back) and the job after 90.
+- **Database access.** The production firewall only admits the App Service. Two options, both
+  needing the owner's approval before they are set up:
+  1. *Temporary rule per run* (prepared in the workflow): set the variable
+     `CRICSHEET_DB_FIREWALL=azure` and create an Azure service principal with OpenID Connect
+     federation for this repository (no stored Azure password), limited to the
+     `Contributor` role on `ci-cricket-db` only, with secrets `AZURE_CLIENT_ID`,
+     `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`. Each run adds a rule `gha-<run id>` for the
+     runner's IP and **always** deletes it at the end (`if: always()`), like the manual
+     `admin-temp` procedure.
+  2. *Run it from a trusted machine* (no GitHub setup): an administrator runs the same command
+     locally with the procedure in "Running maintenance against production safely" below.
+- **Secret.** `CRICSHEET_DATABASE_URL`: the app role's connection string with
+  `sslmode=require`, stored only as a GitHub Actions secret (never in the workflow file, logs or
+  Git). The command never prints it.
+
+**Pricing (checked 2026-10-31).** The repository is private. GitHub Free includes about
+**2,000 Linux minutes per month** for private repositories (expressed as $12 of included usage);
+when it is used up, jobs are **blocked, not billed**, because the account has no payment method.
+A no-change run takes about 1–2 minutes (setup, install, conditional requests: the local test
+took 9 s); a day with new matches about 5 minutes (the local test with 31 new matches, all
+archives downloaded and three similarity rebuilds took under 4 minutes). Expected use: roughly
+40–90 minutes a month, well inside the allowance. Scheduled runs can start late at busy times,
+and GitHub disables schedules in **public** repositories after 60 days without activity (not an
+issue for this private repository).
+
+**Azure resource use.** No new resource and no plan change. Each update writes about
+120 KB per new match (the database grew from 881 to 959 MB for 1,243 IPL matches) and uses a
+few minutes of the existing B1ms server's CPU; downloads go from Cricsheet to the GitHub runner,
+not through Azure. Option 1 uses an Azure AD app registration and firewall rules, which are free.
+Expected extra cost: **$0**.
+
+### Manual update and status
+
+```bash
+cd backend
+python -m app.ingest status            # last attempt/success, running?, matches added, failures,
+                                       # pending source changes, next scheduled check, versions
+python -m app.ingest update            # same as the scheduled run (records trigger "manual")
+python -m app.ingest update --check-only    # report changed archives; import nothing
+python -m app.ingest changes list      # Cricsheet revisions of imported matches awaiting a decision
+python -m app.ingest changes apply <id> --by "<name>" --note "<why>"
+python -m app.ingest changes dismiss <id> --by "<name>" --note "<why>"
+```
+
+There is deliberately **no HTTP endpoint** that starts a download or import. Triggering an update
+needs either write access to the GitHub repository (workflow dispatch) or the production database
+credentials, so anonymous users cannot start one, and no admin role or CSRF-protected admin API
+had to be added. Exit codes: 0 success (including "no changes"), 1 failed, 2 configuration error,
+3 another update is running.
+
+### Failures and recovery
+
+- **Download, archive or licence problems** fail the run before anything is written.
+- **Validation failures** of single new matches are reported (`import_issues`) and skipped; the
+  rest are imported.
+- **Reconciliation or identity failures, timeouts and crashes** roll back the whole import: the
+  website keeps showing the previous, consistent data. A killed run is marked `abandoned` by the
+  next one. Fix the cause and run `update` again: it picks up exactly the same new matches.
+- **Similarity rebuild failures** leave correct statistics and a visible "out of date" note on
+  similar players; run `python -m app.services.similarity build --formats <f>`.
+- **Backups.** Azure keeps 7 days of point-in-time backups of `ci-cricket-db` (included). An
+  automatic import only adds rows; a source change is applied only after a human decision.
+  Before applying a material source change in production, take the read-only snapshot described
+  below. A point-in-time restore creates a new server (cost: needs explicit approval).
+
+## Account management release (migration 0007) — not deployed
+
+Implemented and tested locally (2026-10-31): password reset, change password, delete account,
+the update history tables. Deploying needs the owner's approval and, for password reset, an
+email provider (docs/security.md).
+
+1. Snapshot production (revision `0006`, counts per table), then with the temporary `admin-temp`
+   rule: `python -m alembic upgrade head` (0006 → 0007: three new tables and one widened CHECK
+   constraint; no existing row changes). The 0006 code keeps working on 0007, so the migration
+   can go first.
+2. Deploy the backend zip, then the frontend (`vercel deploy --prod`).
+3. App Service settings: leave `EMAIL_BACKEND` unset (= disabled) until a provider is approved;
+   then add `EMAIL_BACKEND=smtp`, `EMAIL_FROM`, `SMTP_*` and
+   `PUBLIC_SITE_URL=https://cricket-intelligence-xi.vercel.app`.
+4. Verify with `check_deployment.py` and the owner's `--auth` run; delete `admin-temp`.
+5. Optional, separately approved: enable the scheduled updates (above).
+
+Rollback: redeploy the previous backend and frontend; the extra tables are harmless to older
+code. `alembic downgrade 0006` drops them (and any reset tokens and update history) and removes
+the new rate-limit rows first.
+
 ## Running maintenance against production safely
 
 Commands that need the production database (migrations, imports, similarity builds,

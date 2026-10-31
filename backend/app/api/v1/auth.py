@@ -1,9 +1,11 @@
-"""Account endpoints: register, login, session, refresh, logout, logout everywhere."""
+"""Account endpoints: register, login, session, refresh, logout, logout everywhere, password
+reset."""
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Request, Response
 
 from app.api.deps import DbConnection, SettingsDep
 from app.auth import service
+from app.auth.emails import password_reset_message
 from app.auth.http import (
     ACCESS_COOKIE,
     CSRF_HEADER,
@@ -16,8 +18,17 @@ from app.auth.http import (
 )
 from app.auth.passwords import password_problems
 from app.auth.tokens import InvalidToken, csrf_matches, csrf_token_for, decode_access_token
+from app.core.email import email_enabled, send_quietly
 from app.core.errors import ApiError, error_response
-from app.schemas.account import LoginRequest, RegisterRequest, SessionResponse, UserOut
+from app.schemas.account import (
+    LoginRequest,
+    PasswordResetAccepted,
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    RegisterRequest,
+    SessionResponse,
+    UserOut,
+)
 from app.schemas.errors import ErrorResponse
 
 router = APIRouter(
@@ -152,6 +163,65 @@ def logout(
                 403, "csrf_failed", "Missing or invalid CSRF token. Reload and try again."
             )
         service.revoke_session(conn, session_id)
+    result = Response(status_code=204)
+    clear_session_cookies(result, settings)
+    return result
+
+
+RESET_ACCEPTED = (
+    "If an account exists for that email, a password reset link is on its way. "
+    "Check your inbox (and spam folder); the link expires soon and works once."
+)
+
+
+@router.post(
+    "/password-reset/request",
+    response_model=PasswordResetAccepted,
+    status_code=202,
+    responses={503: {"model": ErrorResponse}},
+    summary="Email a password reset link",
+)
+def request_password_reset(
+    body: PasswordResetRequest,
+    request: Request,
+    background: BackgroundTasks,
+    conn: DbConnection,
+    settings: SettingsDep,
+) -> PasswordResetAccepted:
+    """Always answers 202 with the same message, whether or not the email has an account (no
+    account enumeration); the email is sent after the response. Limited per IP (429) and,
+    silently, per email address. 503 `email_unavailable` when email delivery is not set up."""
+    check_origin(request, settings)
+    if not email_enabled(settings):
+        raise ApiError(
+            503,
+            "email_unavailable",
+            "Password reset by email is not available yet. Please contact the site owner.",
+        )
+    link = service.request_password_reset(conn, settings, email=body.email, ip=client_ip(request))
+    if link is not None:
+        background.add_task(
+            send_quietly, settings, password_reset_message(settings, link), "password_reset"
+        )
+    return PasswordResetAccepted(message=RESET_ACCEPTED)
+
+
+@router.post(
+    "/password-reset/confirm",
+    status_code=204,
+    responses={400: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
+    summary="Choose a new password with a reset link",
+)
+def confirm_password_reset(
+    body: PasswordResetConfirm, request: Request, conn: DbConnection, settings: SettingsDep
+) -> Response:
+    """Sets the new password and ends every session of the account (log in again afterwards).
+    Invalid, expired and used links all answer 400 `invalid_reset_token`; a weak password
+    answers 422 and leaves the link usable."""
+    check_origin(request, settings)
+    service.confirm_password_reset(
+        conn, settings, token=body.token, password=body.password, ip=client_ip(request)
+    )
     result = Response(status_code=204)
     clear_session_cookies(result, settings)
     return result

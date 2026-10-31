@@ -237,6 +237,53 @@ inclusive range, so a Test starting 2022-12-31 and ending in 2023 is not in a 20
 No match in the current archives starts before 2000-01-01, so `--from 2000-01-01` and
 `--all-dates` select the same matches today.
 
+## 7a. Automatic updates
+
+`python -m app.ingest update` keeps an imported database current with the **same four official
+archives and the register** (no other source). It is designed to run once a day from GitHub
+Actions (`.github/workflows/cricsheet-update.yml`, disabled until enabled; see
+[deployment.md](deployment.md#automatic-cricsheet-updates)) and can be run by hand.
+
+| Step | What happens |
+|---|---|
+| Lock | A PostgreSQL advisory lock: a second run (schedule, manual, another machine) exits with code 3 and changes nothing |
+| Check | One conditional `GET` per archive with the `Last-Modified`/`ETag` of the last **processed** version (stored in `data_update_runs.sources`). `304 Not Modified` = nothing downloaded. Network errors and 429/5xx are retried 3 times with backoff |
+| Verify | A changed archive is size-limited, hashed (SHA-256), checked as a zip (CRC, member names, compression ratio) and must contain `README.txt` and an ODC-By `LICENSE.txt`; otherwise the run fails before touching the database. A changed archive with the same SHA-256 as the processed one counts as unchanged |
+| Compare | Every match file in a changed archive is hashed and compared with `matches.content_sha256` (the hash of the same raw file stored at import). New IDs → candidates; same hash → skipped; different hash → **source change** (below) |
+| Import | New matches go through the normal selection and validation (format rules, IPL event name, `IMPORT_FROM_DATE`, schema checks) and loader. The register, the matches, the `import_runs` record, **reconciliation of the new matches** and the **identity checks** (players in the register, no shared ESPNcricinfo IDs) run in **one transaction**: it is committed only if every internal reconciliation check passes and no identity is split. Rejected files are reported and skipped |
+| Derived data | Statistics, matchups, coverage and match lists are computed from the stored deliveries on demand, so they include the new matches the moment the transaction commits (no separate cache). Similarity features are rebuilt for the formats that gained matches; if that fails the API reports them as stale until the next build |
+| Record | `data_update_runs`: trigger, status, per-source URL, size, SHA-256, Last-Modified, matches new/changed/skipped/rejected, the import run, reconciliation and similarity results, warnings and errors |
+
+**Idempotency.** Matches are keyed by Cricsheet ID and imported only when absent, deliveries are
+unique per innings and sequence, and the whole import is one transaction, so repeated or
+interrupted runs never duplicate matches, innings or deliveries. A run that was killed is marked
+`abandoned` by the next run, which simply imports the same new matches again.
+
+**Changed source files.** Cricsheet sometimes revises a match that is already imported. Such a
+file is **never applied automatically**. The update loads the new version inside a transaction
+that is always rolled back, compares what users can see (result, teams, toss, innings totals,
+wickets, a hash of the ball-by-ball sequence, squads) with the stored match, and records a row in
+`source_match_changes` (`material = true` if anything visible differs; metadata-only revisions,
+e.g. `meta.revision`, are `false`). An administrator then decides:
+
+```bash
+python -m app.ingest changes list                 # pending changes with their differences
+python -m app.ingest changes apply 12 --by "name" --note "checked against the scorecard"
+python -m app.ingest changes dismiss 12 --by "name" --note "metadata only"
+```
+
+`apply` re-reads the archive, refuses if Cricsheet has moved on to yet another version, re-imports
+that match in one transaction (same row ID, children replaced) and commits only if it still
+reconciles; the decision, who made it and the import run are kept as the audit trail. A dismissed
+version is never reported again; a newer version is reported as a new change.
+
+First real run (local copy of the database, 2026-10-31): the four archives had changed since
+2026-10-14/18; 8,361 imported match files were byte-identical to their stored hashes; 31 new
+matches (11 ODI, 19 T20I, 1 Test, 2026-10-14 to 2026-10-25) were imported with 0 reconciliation
+failures over 62 innings, 0 players outside the register and 0 shared ESPNcricinfo IDs; one file
+was out of scope. The run took 3 min 46 s including similarity rebuilds; the next run received
+`304 Not Modified` for every archive and took 9 s.
+
 ## 8. Data-quality report
 
 Every `validate`/`import` writes `data/processed/quality_reports/<run>.json` and `.md` (plus

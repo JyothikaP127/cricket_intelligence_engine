@@ -20,6 +20,7 @@ import {
 import { keyOf } from "../lib/filters";
 import { date, dateRange, formatLabel } from "../lib/format";
 import { useApi } from "../lib/useApi";
+import { FormError, MIN_PASSWORD, ProblemList, newPasswordProblems } from "./AuthPages";
 import { ComparisonResult } from "./ComparePage";
 
 export function AccountPage() {
@@ -95,7 +96,187 @@ export function AccountPage() {
           </button>
         </div>
       </Card>
+      <ChangePasswordCard />
+      <DeleteAccountCard />
     </div>
+  );
+}
+
+function ChangePasswordCard() {
+  const [current, setCurrent] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [touched, setTouched] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const problems = newPasswordProblems(password, confirm);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setTouched(true);
+    setError(null);
+    setDone(null);
+    if (problems.length || !current) return;
+    setBusy(true);
+    try {
+      const { other_sessions_ended: ended } = await me.changePassword(current, password);
+      setDone(
+        ended === 0
+          ? "Password changed."
+          : `Password changed. ${ended} other ${ended === 1 ? "session was" : "sessions were"} signed out.`,
+      );
+      setCurrent("");
+      setPassword("");
+      setConfirm("");
+      setTouched(false);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title="Change password">
+      <form onSubmit={submit} className="max-w-md space-y-4" noValidate>
+        <p className="text-sm text-slate-600">
+          Other devices are signed out after the change; this one stays signed in.
+        </p>
+        <div>
+          <label htmlFor="change-current" className={labelClass}>
+            Current password
+          </label>
+          <input
+            id="change-current"
+            type="password"
+            autoComplete="current-password"
+            className={inputClass}
+            value={current}
+            onChange={(e) => setCurrent(e.target.value)}
+          />
+        </div>
+        <div>
+          <label htmlFor="change-new" className={labelClass}>
+            New password
+          </label>
+          <input
+            id="change-new"
+            type="password"
+            autoComplete="new-password"
+            className={inputClass}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            aria-describedby="change-new-hint"
+          />
+          <p id="change-new-hint" className="mt-1 text-xs text-slate-600">
+            At least {MIN_PASSWORD} characters; avoid common passwords and your email name.
+          </p>
+        </div>
+        <div>
+          <label htmlFor="change-confirm" className={labelClass}>
+            Confirm new password
+          </label>
+          <input
+            id="change-confirm"
+            type="password"
+            autoComplete="new-password"
+            className={inputClass}
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+          />
+        </div>
+        {touched && (
+          <ProblemList
+            problems={current ? problems : ["Enter your current password.", ...problems]}
+          />
+        )}
+        <FormError error={error} />
+        {done && (
+          <p role="status" className="text-sm font-medium text-pitch-800">
+            {done}
+          </p>
+        )}
+        <button type="submit" className={buttonClass} disabled={busy}>
+          {busy ? "Changing…" : "Change password"}
+        </button>
+      </form>
+    </Card>
+  );
+}
+
+function DeleteAccountCard() {
+  const navigate = useNavigate();
+  const [password, setPassword] = useState("");
+  const [confirmText, setConfirmText] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const ready = confirmText === "DELETE" && password.length > 0;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!ready) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await me.deleteAccount(password);
+      // The confirmation page forgets the (already ended) session once it is shown; doing it
+      // here would let the route guard redirect before this navigation completes.
+      navigate("/account-deleted", { replace: true, state: { accountDeleted: true } });
+    } catch (err) {
+      setError(err);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section
+      aria-labelledby="delete-account-title"
+      className="rounded-2xl border border-red-200 bg-red-50/60 p-5 shadow-sm"
+    >
+      <h2 id="delete-account-title" className="text-lg font-semibold text-red-900">
+        Delete account
+      </h2>
+      <p className="mt-1 text-sm text-red-900">
+        This permanently deletes your account, your favourite players and your saved comparisons,
+        and signs you out on every device. It cannot be undone. Cricket statistics are not affected.
+      </p>
+      <form onSubmit={submit} className="mt-4 max-w-md space-y-4" noValidate>
+        <div>
+          <label htmlFor="delete-password" className={labelClass}>
+            Current password
+          </label>
+          <input
+            id="delete-password"
+            type="password"
+            autoComplete="current-password"
+            className={inputClass}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
+        <div>
+          <label htmlFor="delete-confirm" className={labelClass}>
+            Type DELETE to confirm
+          </label>
+          <input
+            id="delete-confirm"
+            autoComplete="off"
+            className={inputClass}
+            value={confirmText}
+            onChange={(e) => setConfirmText(e.target.value)}
+          />
+        </div>
+        <FormError error={error} />
+        <button
+          type="submit"
+          disabled={!ready || busy}
+          className="inline-flex items-center justify-center rounded-full bg-red-700 px-5 py-2 font-semibold text-white shadow-md hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {busy ? "Deleting…" : "Delete my account permanently"}
+        </button>
+      </form>
+    </section>
   );
 }
 

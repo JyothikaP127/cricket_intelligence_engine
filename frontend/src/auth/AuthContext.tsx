@@ -24,6 +24,8 @@ export interface AuthState {
   register: (email: string, password: string, displayName?: string) => Promise<UserOut>;
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
+  /** Forget a session the server has already ended (password reset, account deletion). */
+  forgetSession: () => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -96,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await auth.logoutAll();
         clear(false, true);
       },
+      forgetSession: () => clear(false, true),
     }),
     [status, user, expired, signedOut, accept, clear],
   );

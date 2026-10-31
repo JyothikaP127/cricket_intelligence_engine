@@ -173,6 +173,16 @@ database and 78 MB to production.
 Run from `backend/` with the virtual environment active. `download` and `validate` need no
 database; `import` and `report` need `DATABASE_URL` and an up-to-date schema.
 
+**Keeping the data current.** `python -m app.ingest update` checks the four archives with
+conditional requests, downloads only changed ones, imports genuinely new matches in one
+reconciled transaction, holds changes to already-imported matches for a decision
+(`python -m app.ingest changes list|apply|dismiss`) and rebuilds similarity features.
+`python -m app.ingest status` shows the last attempt, last success, matches added, failures and
+pending changes. A daily GitHub Actions workflow runs it once enabled; it is **off** until the
+repository variable `CRICSHEET_UPDATES_ENABLED` is `true`. Details:
+[docs/data-sources.md §7a](docs/data-sources.md#7a-automatic-updates) and
+[docs/deployment.md](docs/deployment.md#automatic-cricsheet-updates).
+
 ```bash
 python -m alembic upgrade head          # once, and after pulling new migrations
 python -m app.ingest download           # ~50 MB into data/raw/cricsheet/ (skips valid files)
@@ -344,6 +354,15 @@ public. Design, configuration and limitations: [docs/security.md](docs/security.
 - **Local testing.** Run the API and `npm run dev` as below and register any account at
   <http://localhost:5173/register>; accounts live in your development database. Leave
   `VITE_API_BASE_URL` empty so cookies stay same-origin through the Vite proxy.
+- **Password reset, change and deletion** (migration `0007`). "Forgot password?" on the login
+  page emails a single-use link valid for 30 minutes; the Account page has **Change password**
+  (other devices are signed out) and **Delete account** (password + typing `DELETE`; removes the
+  account, favourites and saved comparisons, never cricket data). Email delivery is off by default
+  (`EMAIL_BACKEND=disabled`: the reset page then says it is unavailable). To try the reset flow
+  locally set `EMAIL_BACKEND=file` and `EMAIL_FROM="Cricket Atlas <no-reply@localhost>"` in `.env`:
+  each email is written to `data/processed/outbox/*.eml` (gitignored); open it, copy the link and
+  paste it into the browser. Production needs an SMTP provider first; options and costs are
+  compared in [docs/security.md](docs/security.md#email-provider-needed-before-password-reset-can-be-enabled-in-production).
 
 ## Frontend (web app)
 

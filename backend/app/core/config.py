@@ -87,6 +87,28 @@ class Settings(BaseSettings):
     auth_login_ip_max_failures: int = Field(default=30, ge=1, le=1000)  # per IP per window
     auth_login_window_minutes: int = Field(default=15, ge=1, le=1440)
     auth_register_max_per_hour: int = Field(default=10, ge=1, le=1000)  # per IP
+    # Wrong current-password attempts (change password, delete account) per user per window.
+    auth_reauth_max_failures: int = Field(default=5, ge=1, le=100)
+
+    # --- Password reset and email -------------------------------------------------------------
+    # The website origin used to build password-reset links. Never taken from request headers.
+    public_site_url: str = "http://localhost:5173"
+    # "disabled" (reset unavailable), "file" (development: .eml files in EMAIL_OUTBOX_DIR) or
+    # "smtp" (any provider's SMTP relay). Production requires "disabled" or "smtp".
+    email_backend: Literal["disabled", "file", "smtp"] = "disabled"
+    email_from: str | None = None  # e.g. "Cricket Atlas <no-reply@example.org>"
+    email_outbox_dir: Path = Path("data/processed/outbox")
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_security: Literal["starttls", "ssl"] = "starttls"
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_timeout_seconds: int = Field(default=15, ge=1, le=120)
+    password_reset_token_minutes: int = Field(default=30, ge=5, le=120)
+    password_reset_max_per_email_per_hour: int = Field(default=3, ge=1, le=50)
+    password_reset_max_per_ip_per_hour: int = Field(default=10, ge=1, le=1000)
+    # Failed reset-link redemptions (unknown, expired or used tokens) per IP per hour.
+    password_reset_confirm_max_failures_per_ip: int = Field(default=10, ge=1, le=1000)
 
     # --- Reverse proxy (Phase 9) --------------------------------------------------------------
     # When the API is only reachable through the frontend's proxy (e.g. a Vercel rewrite), the
@@ -110,6 +132,10 @@ class Settings(BaseSettings):
         "auth_cookie_domain",
         "trusted_proxy_secret",
         "client_ip_header",
+        "email_from",
+        "smtp_host",
+        "smtp_username",
+        "smtp_password",
         mode="before",
     )
     @classmethod
@@ -125,10 +151,20 @@ class Settings(BaseSettings):
             raise ValueError("CRICSHEET_BASE_URL must use https://")
         return value.rstrip("/")
 
-    @field_validator("data_raw_dir", "data_processed_dir")
+    @field_validator("data_raw_dir", "data_processed_dir", "email_outbox_dir")
     @classmethod
     def _resolve_against_repo_root(cls, value: Path) -> Path:
         return value if value.is_absolute() else (REPO_ROOT / value).resolve()
+
+    @field_validator("public_site_url")
+    @classmethod
+    def _site_origin(cls, value: str) -> str:
+        value = value.strip().rstrip("/")
+        if not value.startswith(("https://", "http://")) or "?" in value or "#" in value:
+            raise ValueError(
+                "PUBLIC_SITE_URL must be an http(s) origin such as https://example.org"
+            )
+        return value
 
     @field_validator("database_url", mode="before")
     @classmethod
@@ -158,6 +194,16 @@ class Settings(BaseSettings):
                 raise ValueError("JWT_SECRET (at least 32 characters) is required in production")
             if self.auth_cookie_secure is False:
                 raise ValueError("AUTH_COOKIE_SECURE cannot be false in production")
+            if self.email_backend == "file":
+                raise ValueError("EMAIL_BACKEND=file is for development only")
+            if self.email_backend != "disabled" and not self.public_site_url.startswith("https://"):
+                raise ValueError("PUBLIC_SITE_URL must use https:// in production")
+        if self.email_backend != "disabled" and not self.email_from:
+            raise ValueError("EMAIL_FROM is required when EMAIL_BACKEND is enabled")
+        if self.email_backend == "smtp" and not (
+            self.smtp_host and self.smtp_username and self.smtp_password
+        ):
+            raise ValueError("EMAIL_BACKEND=smtp requires SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD")
         if self.client_ip_header and self.trusted_proxy_secret is None:
             raise ValueError(
                 "CLIENT_IP_HEADER requires TRUSTED_PROXY_SECRET (otherwise the IP can be forged)"

@@ -5,9 +5,14 @@ unchanged is skipped; a changed match keeps its row ID, and its child rows (play
 awards, innings → deliveries → wickets …) are replaced. Each match is loaded in its own
 transaction, so a failing match is rolled back on its own and never corrupts matches that were
 already imported.
+
+Both loaders can also run inside a transaction owned by the caller (pass a ``Connection``): each
+match then gets a SAVEPOINT, and nothing is committed until the caller commits. The automatic
+update uses this to publish new matches only after they have been reconciled.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Literal
 
@@ -47,13 +52,25 @@ class RegisterLoadResult:
     identifiers: int
 
 
+@contextmanager
+def _transaction(bind: Engine | Connection) -> Iterator[Connection]:
+    """A new transaction on an engine, or a SAVEPOINT inside the caller's connection."""
+    if isinstance(bind, Connection):
+        with bind.begin_nested():
+            yield bind
+    else:
+        with bind.begin() as conn:
+            yield conn
+
+
 def _batched(rows: list[dict], size: int = _BATCH) -> Iterable[list[dict]]:
     for start in range(0, len(rows), size):
         yield rows[start : start + size]
 
 
-def load_register(engine: Engine, register: Register) -> RegisterLoadResult:
-    """Upsert people, aliases and external identifiers from the register (one transaction)."""
+def load_register(bind: Engine | Connection, register: Register) -> RegisterLoadResult:
+    """Upsert people, aliases and external identifiers from the register (one transaction, or
+    a savepoint inside the caller's transaction)."""
     people_rows = [
         {"id": p.identifier, "name": p.name, "unique_name": p.unique_name, "in_register": True}
         for p in register.people.values()
@@ -77,7 +94,7 @@ def load_register(engine: Engine, register: Register) -> RegisterLoadResult:
         for source, value in p.external_ids.items()
     ]
 
-    with engine.begin() as conn:
+    with _transaction(bind) as conn:
         for batch in _batched(people_rows):
             stmt = pg_insert(Person).values(batch)
             conn.execute(
@@ -108,8 +125,8 @@ def load_register(engine: Engine, register: Register) -> RegisterLoadResult:
 
 
 class MatchLoader:
-    def __init__(self, engine: Engine, import_run_id: int | None) -> None:
-        self.engine = engine
+    def __init__(self, bind: Engine | Connection, import_run_id: int | None) -> None:
+        self.bind = bind
         self.import_run_id = import_run_id
         self._teams: dict[str, int] = {}
         self._venues: dict[tuple[str, str | None], int] = {}
@@ -178,7 +195,7 @@ class MatchLoader:
             raise
 
     def _load(self, match: ParsedMatch, *, force: bool) -> LoadOutcome:
-        with self.engine.begin() as conn:
+        with _transaction(self.bind) as conn:
             existing = conn.execute(
                 select(Match.id, Match.content_sha256).where(
                     Match.source_match_id == match.source_match_id

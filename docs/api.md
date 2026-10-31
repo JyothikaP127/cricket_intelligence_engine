@@ -275,6 +275,10 @@ own or listed in `CORS_ORIGINS`. Request bodies reject unknown fields (422).
 | `PATCH /me/comparisons/{id}` | Change title or any filter (same validation as POST) | 200 |
 | `DELETE /me/comparisons/{id}` | Delete | 204 |
 | `GET /me/comparisons/{id}/result` | `{saved, result}`; `result` is recomputed now and identical to `GET /compare` with the same parameters | 200 |
+| `POST /auth/password-reset/request` | Body `{email}`. Emails a single-use reset link if the address has an account; **the same answer either way** (Origin-checked, no session) | 202 `{message}` |
+| `POST /auth/password-reset/confirm` | Body `{token, password}`; sets the password, ends every session of the account and clears cookies | 204 |
+| `POST /me/password` | Body `{current_password, new_password}` (CSRF). Other sessions end; this one stays signed in | 200 `{other_sessions_ended}` |
+| `POST /me/delete-account` | Body `{password, confirm: "DELETE"}` (CSRF). Deletes the account, its favourites, saved comparisons, sessions and reset links in one transaction; clears cookies | 204 |
 
 `SessionResponse` is `{user: {id, email, display_name, created_at}, csrf_token,
 access_expires_at, session_expires_at}`; password hashes and tokens are never returned.
@@ -290,6 +294,15 @@ registering an existing email is 409 `email_taken`; another user's comparison is
 `comparison_not_found`; unknown players are 404 `player_not_found`; the same player twice is 422
 `same_player`; `phase` with `format=test` is 422 `phase_not_available`; a 201st saved comparison
 is 409 `limit_reached`; a missing/expired/revoked session is 401 (refresh once, then log in).
+
+Account management errors: a reset request when email delivery is not configured is 503
+`email_unavailable`; too many reset requests from one IP is 429 (too many for one address are
+ignored silently, so the response cannot reveal which addresses exist); an unknown, expired,
+superseded or already-used reset link is 400 `invalid_reset_token` (repeated failures from one
+IP: 429); a wrong current password is **403** `incorrect_password` (not 401, so the client does
+not end the session; 5 failures per account per 15 minutes: 429); a weak or unchanged new
+password is 422 `weak_password` with `details`; `confirm` other than `"DELETE"` is 422
+`validation_error`. Reset tokens never appear in responses or logs.
 
 ### Meta and health
 
