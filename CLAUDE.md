@@ -93,12 +93,13 @@ Public name (since 2026-10-27): **Cricket Atlas**, used on the website and in us
 ## Production (deployed 2026-10-17; IPL added 2026-10-18; Batter vs Bowler and account management 2026-10-31)
 - Scheduled Cricsheet updates are **off** in production (`CRICSHEET_UPDATES_ENABLED` unset). The
   workflow's managed identity `id-cricsheet-updates` (firewall-rule role on `ci-cricket-db` only),
-  GitHub secrets and `CRICSHEET_DB_FIREWALL=azure` exist since 2026-10-31; no run yet. Details in
-  `docs/deployment.md` ("Azure identity for the workflow"). The first production update and
-  enabling the schedule need the owner's approval.
+  GitHub secrets and `CRICSHEET_DB_FIREWALL=azure` exist since 2026-10-31. The first supervised
+  update ran on 2026-10-31 (31 new matches; record in `docs/deployment.md`). Enabling the schedule
+  needs the owner's approval.
   Password-reset email is disabled (no provider).
-- Live: backend and frontend commit `0867e20`, schema `0007`. Production has 8,361
-  matches: Test 896, ODI 2,596, T20I 3,626 and IPL 1,243. The rollout record and recovery
+- Live: backend and frontend commit `0867e20`, schema `0007`. Production has 8,392
+  matches: Test 897, ODI 2,607, T20I 3,645 and IPL 1,243 (after the first automatic update,
+  2026-10-31). The rollout record and recovery
   procedure are in `docs/deployment.md`.
 - Website: https://cricket-intelligence-xi.vercel.app (Vercel Hobby, project
   `cricket-intelligence`, team `jyothika3`). `frontend/vercel.json` proxies `/api/*` to the
@@ -127,7 +128,7 @@ Public name (since 2026-10-27): **Cricket Atlas**, used on the website and in us
   `python -m alembic upgrade head` (before deploying code that needs it), the import and
   `python -m app.services.similarity build` against production, then **delete the rule**.
 - After any deployment, verify live with `python scripts/check_deployment.py --site <site>
-  --api <api> --expect-direct-forbidden --expect-matches 8361 --expect-ipl-matches 1243`. The project owner runs the
+  --api <api> --expect-direct-forbidden --expect-matches 8392 --expect-ipl-matches 1243`. The project owner runs the
   `--auth` variant, because it creates a test account.
 
 ## Testing commands

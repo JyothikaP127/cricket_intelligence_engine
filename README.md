@@ -15,7 +15,7 @@ international totals ("all formats" means Test, ODI and T20I).
 > - Hosting: a Vercel frontend, an Azure App Service backend
 >   (`https://ci-cricket-api.azurewebsites.net`) and Azure PostgreSQL in India South Central. See
 >   [docs/deployment.md](docs/deployment.md).
-> - Data: 8,361 Cricsheet matches. The 7,118 international matches are targeted from 2000-01-01:
+> - Data: 8,392 Cricsheet matches (2026-10-31). The 7,149 international matches are targeted from 2000-01-01:
 >   Tests start 2001-12-19, ODIs 2002-06-27 and T20Is 2005-02-17. The 1,243 IPL matches cover
 >   2008 to 2026, and the IPL was added on 2026-10-18.
 > - Features: explainable player similarity, the statistics API, the React frontend and user

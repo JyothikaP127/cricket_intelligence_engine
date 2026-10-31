@@ -1,13 +1,13 @@
 # Deployment
 
 Status: **deployed and verified live** (first release 2026-10-17; IPL added 2026-10-18; Batter vs
-Bowler added 2026-10-31).
+Bowler, account management and the first automatic Cricsheet update 2026-10-31).
 
 | Part | Deployed from | Notes |
 |---|---|---|
-| Backend (App Service) | commit `15d8f9f` (2026-10-31) | zip of `app/`, `alembic/`, `alembic.ini`, `requirements.txt`, `pyproject.toml` |
-| Frontend (Vercel) | commit `15d8f9f` (2026-10-31) | deployment `dpl_56V2zTdtBjvTWvSTpAaQxeSqhdUG` |
-| Database schema | Alembic `0006` (head) | Test 896, ODI 2,596, T20I 3,626 and IPL 1,243 matches (8,361 in total) |
+| Backend (App Service) | commit `0867e20` (2026-10-31) | zip of `app/`, `alembic/`, `alembic.ini`, `requirements.txt`, `pyproject.toml` |
+| Frontend (Vercel) | commit `0867e20` (2026-10-31) | deployment `dpl_E4cwQ4ZiDqFo7YDVZfKMNzALCDeF` |
+| Database schema | Alembic `0007` (head) | Test 897, ODI 2,607, T20I 3,645 and IPL 1,243 matches (8,392 in total, after the 2026-10-31 update) |
 
 - Website: **https://cricket-intelligence-xi.vercel.app** (Vercel Hobby)
 - API: `https://ci-cricket-api.azurewebsites.net`, which only accepts `/api` requests that come
@@ -392,6 +392,40 @@ had to be added. Exit codes: 0 success (including "no changes"), 1 failed, 2 con
   Before applying a material source change in production, take the read-only snapshot described
   below. A point-in-time restore creates a new server (cost: needs explicit approval).
 
+## First automatic Cricsheet update (2026-10-31)
+
+Both runs were started by the owner with **Run workflow** on `main` (`4756690`); the daily schedule
+stayed off (`CRICSHEET_UPDATES_ENABLED` unset).
+
+1. **Check only** ([run 41176113047](https://github.com/JyothikaP127/cricket_intelligence_engine/actions/runs/41176113047),
+   74 s). OIDC login as `id-cricsheet-updates`, rule `gha-41176113047-1` opened and removed
+   (confirmed NotFound), database reached; all four archives reported changed since the
+   October import; nothing imported (update run #1).
+2. **Update** ([run 41176283513](https://github.com/JyothikaP127/cricket_intelligence_engine/actions/runs/41176283513),
+   7 min 27 s; update run #2, import run 7):
+   - Archives (Last-Modified, SHA-256 prefix): tests 2026-10-25 `cb8593cdad57`, odis 2026-10-25
+     `8518aa42ff38`, t20is 2026-10-25 `691f1f42b86c`, ipl 2026-10-07 `6fe9142db9e1`, people
+     2026-10-25 `ffacf43c141d`, names 2026-10-07 `cde5292c15be`.
+   - 32 new match files, 8,361 unchanged (every stored hash matched), 0 changed at source.
+   - **31 imported** (ODI 11, 2026-10-15 to 25; T20I 19, 2026-10-14 to 25; Test 1, 2026-10-18), the
+     same 31 as the local rehearsal. **1 rejected**: T20I `1229824` ("a player is listed for both
+     teams" in the Cricsheet file), recorded in `import_issues`, as locally.
+   - Reconciliation of the new matches inside the import transaction: 0 internal failures, 0
+     source discrepancies; identity checks passed.
+   - Similar Players rebuilt for Test (897), ODI (2,607) and T20I (3,645); IPL unchanged.
+   - Rule `gha-41176283513-1` removed; no database URL in either log.
+3. **Independent checks** (from a local terminal through `admin-temp`, then deleted):
+   - Matches 8,361 → 8,392; IPL 1,243 and its 295,732 deliveries unchanged; 0 duplicate source
+     IDs; users, favourites and saved comparisons unchanged; database 959 → 963 MB.
+   - `reconcile`: 8,392 matches, 18,305 innings, 0 internal failures; only the two known source
+     discrepancies (1457218 target, 1495657 margin). `reconcile --format IPL`: 2,514 innings, 0
+     failures. `check_ipl_identities.py`: OK. Identical to the local rehearsal.
+   - `check_deployment.py --expect-matches 8392`: 28/28; similarity not stale; Batter vs Bowler
+     figures unchanged.
+4. **Note:** `import_runs.finished_at` of run 7 equals its `started_at` because both are set in
+   the update's single transaction (`now()` is the transaction time); `data_update_runs` has the
+   real times.
+
 ## Account management release record (2026-10-31)
 
 Deployed with the owner's approval: migration `0007`, backend and frontend from `0867e20`.
@@ -543,7 +577,7 @@ destructive option, and never roll back automatically.
 ```bash
 cd backend
 python scripts/check_deployment.py --site https://<frontend> --api https://<backend> \
-  --expect-direct-forbidden --expect-matches 8361 --expect-ipl-matches 1243 \
+  --expect-direct-forbidden --expect-matches 8392 --expect-ipl-matches 1243 \
   --auth --runs 3 --json live-check.json
 ```
 
