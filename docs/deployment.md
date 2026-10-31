@@ -268,7 +268,21 @@ its checks and its audit trail: [data-sources.md §7a](data-sources.md#7a-automa
   `sslmode=require`, stored only as a GitHub Actions secret (never in the workflow file, logs or
   Git). The command never prints it.
 
-### Azure identity for the workflow (prepared, not created)
+### Azure identity for the workflow (set up 2026-10-31)
+
+**Created with the owner's approval on 2026-10-31:** provider `Microsoft.ManagedIdentity`
+registered; identity `id-cricsheet-updates` (India South Central, client ID
+`af8e8b33-cd29-44ee-b21d-7265ccbfe8a7`); federated credential `github-main`; custom role
+"Cricket DB firewall rule operator" assigned on `ci-cricket-db` only (its only role assignment).
+GitHub: the four secrets below and `CRICSHEET_DB_FIREWALL=azure`; `CRICSHEET_UPDATES_ENABLED` is
+not set, so the schedule is off. No workflow has run yet.
+
+**OIDC subject.** This repository uses GitHub's immutable subject format (`gh api
+repos/JyothikaP127/cricket_intelligence_engine/actions/oidc/customization/sub`), which includes
+the owner and repository IDs, so the credential's subject is
+`repo:JyothikaP127@181403514/cricket_intelligence_engine@1422158109:ref:refs/heads/main`. The plain
+`repo:<owner>/<repo>:…` form would be rejected. Renaming the repository keeps working; recreating
+it would need a new subject.
 
 Checked 2026-10-31. The IISc tenant does **not** let ordinary users register applications
 (`allowedToCreateApps: false`, no directory roles), so an app registration or service principal is
@@ -298,7 +312,7 @@ repository's `main` branch.
 }
 ```
 
-Setup (each step needs the owner's approval; all free):
+Setup commands (as run; all free):
 
 ```bash
 export MSYS_NO_PATHCONV=1
@@ -306,7 +320,7 @@ RG=rg-cricket-intelligence
 SERVER_ID=$(az postgres flexible-server show -g $RG -n ci-cricket-db --query id -o tsv)
 az provider register --namespace Microsoft.ManagedIdentity --wait
 az identity create -g $RG -n id-cricsheet-updates -l indiasouthcentral
-az identity federated-credential create -g $RG --identity-name id-cricsheet-updates   --name github-main --issuer https://token.actions.githubusercontent.com   --subject repo:JyothikaP127/cricket_intelligence_engine:ref:refs/heads/main   --audiences api://AzureADTokenExchange
+az identity federated-credential create -g $RG --identity-name id-cricsheet-updates   --name github-main --issuer https://token.actions.githubusercontent.com   --subject "repo:JyothikaP127@181403514/cricket_intelligence_engine@1422158109:ref:refs/heads/main"   --audiences api://AzureADTokenExchange
 az role definition create --role-definition @cricket-db-firewall-role.json   # the JSON above
 PRINCIPAL=$(az identity show -g $RG -n id-cricsheet-updates --query principalId -o tsv)
 az role assignment create --assignee-object-id "$PRINCIPAL" --assignee-principal-type ServicePrincipal   --role "Cricket DB firewall rule operator" --scope "$SERVER_ID"

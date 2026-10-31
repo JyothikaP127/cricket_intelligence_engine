@@ -91,9 +91,11 @@ Public name (since 2026-10-27): **Cricket Atlas**, used on the website and in us
   focus, alt text, and layouts that work from 390 px phones up to desktop.
 
 ## Production (deployed 2026-10-17; IPL added 2026-10-18; Batter vs Bowler and account management 2026-10-31)
-- Scheduled Cricsheet updates are **off** in production: the workflow's Azure identity, role and
-  GitHub secrets/variables are prepared in `docs/deployment.md` ("Azure identity for the workflow")
-  but not created (needs the owner's approval).
+- Scheduled Cricsheet updates are **off** in production (`CRICSHEET_UPDATES_ENABLED` unset). The
+  workflow's managed identity `id-cricsheet-updates` (firewall-rule role on `ci-cricket-db` only),
+  GitHub secrets and `CRICSHEET_DB_FIREWALL=azure` exist since 2026-10-31; no run yet. Details in
+  `docs/deployment.md` ("Azure identity for the workflow"). The first production update and
+  enabling the schedule need the owner's approval.
   Password-reset email is disabled (no provider).
 - Live: backend and frontend commit `0867e20`, schema `0007`. Production has 8,361
   matches: Test 896, ODI 2,596, T20I 3,626 and IPL 1,243. The rollout record and recovery
