@@ -75,8 +75,8 @@ Public name (since 2026-10-27): **Cricket Atlas**, used on the website and in us
   colour is decoration only, so always show the format name. Keep WCAG AA contrast, visible
   focus, alt text, and layouts that work from 390 px phones up to desktop.
 
-## Production (deployed 2026-10-17; IPL added 2026-10-18)
-- Live: backend commit `9b51715`, frontend `9c4baac`, schema `0006`. Production has 8,361
+## Production (deployed 2026-10-17; IPL added 2026-10-18; Batter vs Bowler 2026-10-31)
+- Live: backend and frontend commit `15d8f9f`, schema `0006`. Production has 8,361
   matches: Test 896, ODI 2,596, T20I 3,626 and IPL 1,243. The rollout record and recovery
   procedure are in `docs/deployment.md`.
 - Website: https://cricket-intelligence-xi.vercel.app (Vercel Hobby, project

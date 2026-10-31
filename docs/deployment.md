@@ -1,11 +1,12 @@
 # Deployment
 
-Status: **deployed and verified live** (first release 2026-10-17; IPL added 2026-10-18).
+Status: **deployed and verified live** (first release 2026-10-17; IPL added 2026-10-18; Batter vs
+Bowler added 2026-10-31).
 
 | Part | Deployed from | Notes |
 |---|---|---|
-| Backend (App Service) | commit `9b51715` (2026-10-18) | zip of `app/`, `alembic/`, `alembic.ini`, `requirements.txt`, `pyproject.toml` |
-| Frontend (Vercel) | commit `9c4baac` (2026-10-18) | the built files are the same for `9b51715`, which changed only TypeScript types |
+| Backend (App Service) | commit `15d8f9f` (2026-10-31) | zip of `app/`, `alembic/`, `alembic.ini`, `requirements.txt`, `pyproject.toml` |
+| Frontend (Vercel) | commit `15d8f9f` (2026-10-31) | deployment `dpl_56V2zTdtBjvTWvSTpAaQxeSqhdUG` |
 | Database schema | Alembic `0006` (head) | Test 896, ODI 2,596, T20I 3,626 and IPL 1,243 matches (8,361 in total) |
 
 - Website: **https://cricket-intelligence-xi.vercel.app** (Vercel Hobby)
@@ -291,6 +292,30 @@ Each step was checked before the next one started.
    `9b51715` (IPL-only imports are now ignored, with a regression test). The backend was
    redeployed without touching the database, and `requested_from` is `2000-01-01` again.
 
+## Batter vs Bowler release record (2026-10-31)
+
+A code-only release: no migration, data import, firewall rule, setting or resource change. The
+schema stays `0006`. The previous production code was backend `9b51715` and the frontend built
+after the Cricket Atlas rename (`02f6f17`).
+
+1. **Pre-checks.** `main` = `origin/main` = `15d8f9f`. The backend zip was byte-identical to
+   `git archive` of `15d8f9f` (106 files; no tests, caches, `.env` or credentials). Locally:
+   405 backend tests, 94 frontend tests, lint, format, type check, build and an unchanged
+   OpenAPI export; the page was checked in a real (headless) Chrome at 390, 768 and 1280 px.
+2. **Backend** deployed from `15d8f9f` (`az webapp deploy`, status `RuntimeSuccessful`).
+   `/health/ready` was ready. `/matchups` kept every field of the previous response, including
+   the compact `stats` block, so the old frontend kept working until step 3.
+3. **Frontend** deployed with `vercel deploy --prod` (deployment
+   `dpl_56V2zTdtBjvTWvSTpAaQxeSqhdUG`, Ready, aliased to `cricket-intelligence-xi.vercel.app`).
+4. **Live verification.** `check_deployment.py` passed 28/28 (matchup median 0.40 s). In the
+   browser, the live figures matched the local SQL-checked results: Kohli v Anderson Test 305
+   off 710, 7 dismissals; Kohli v Malinga ODI 225 off 218, 243 conceded; Kohli v Bumrah IPL 159
+   off 108, 5 dismissals, 2 super-over balls excluded; Kohli v Bumrah T20I 0 balls with rates
+   shown as "—"; Smith v Anderson Test 479 off 1,086, 8 credited dismissals and 1 run out listed
+   separately. Pickers, filters, shareable URLs, empty/loading/error/retry states, photos and
+   credits, Player vs Player and the other pages also worked, with no console errors. The `--auth`
+   run (it creates a test account) is left to the project owner.
+
 ## Recovery procedure
 
 When something fails, stop and inspect the current state before retrying. Prefer the least
@@ -298,7 +323,7 @@ destructive option, and never roll back automatically.
 
 | Problem | Safest recovery |
 |---|---|
-| A backend release misbehaves | Redeploy the previous good commit as a zip (`git archive --format=zip -o backend.zip <commit>:backend app alembic alembic.ini requirements.txt pyproject.toml`, then `az webapp deploy ...`). Releases from `a069684` onward work with schema `0006`. Check any older commit against `0006` first. |
+| A backend release misbehaves | Redeploy the previous good commit as a zip (`git archive --format=zip -o backend.zip <commit>:backend app alembic alembic.ini requirements.txt pyproject.toml`, then `az webapp deploy ...`). Releases from `a069684` onward work with schema `0006`. Check any older commit against `0006` first. The release before Batter vs Bowler was `9b51715`. Its `/matchups` lacks the fields the new Batter vs Bowler page needs, so if both parts are reverted, roll back the frontend first. |
 | A frontend release misbehaves | Vercel keeps earlier deployments. Use `vercel rollback` (or `vercel promote <deployment-url>`), or deploy an earlier commit from `frontend/`. |
 | A migration fails part-way | PostgreSQL DDL is transactional, so Alembic rolls back a failed migration. Check `alembic current` and the format constraints before running anything again. |
 | An import fails part-way | Imports are per-match transactions and idempotent. Read the `import_runs` / `import_issues` rows and the report, then run the same import again: unchanged matches are skipped. |
