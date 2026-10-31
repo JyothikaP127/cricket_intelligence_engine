@@ -346,7 +346,22 @@ export default function BatterVsBowler() {
         <Loading label="Loading the matchup" rows={8} />
       )}
       {result.status === "error" && <ErrorState error={result.error} onRetry={result.retry} />}
-      {result.data && result.status !== "error" && <MatchupResult data={result.data} />}
+      {result.data && result.status !== "error" && (
+        // While new filters load, the previous result stays visible but is marked as out of date.
+        <div className="space-y-3">
+          {result.status === "loading" && (
+            <p role="status" className="text-sm font-semibold text-slate-700">
+              Updating the matchup…
+            </p>
+          )}
+          <div
+            aria-busy={result.status === "loading"}
+            className={result.status === "loading" ? "opacity-50 transition-opacity" : undefined}
+          >
+            <MatchupResult data={result.data} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

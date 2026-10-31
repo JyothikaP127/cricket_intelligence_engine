@@ -201,6 +201,37 @@ describe("Batter vs Bowler", () => {
     });
   });
 
+  it("marks the previous result as out of date while new filters load", async () => {
+    const { calls } = mockApi((url) => {
+      if (url.pathname === "/api/v1/matchups")
+        return url.searchParams.get("format") === "odi"
+          ? { body: matchupResponse(), delayMs: 400 }
+          : { body: matchupResponse() };
+      if (url.pathname === `/api/v1/players/${KOHLI}`) return { body: profile };
+      if (url.pathname === `/api/v1/players/${RABADA}`)
+        return { body: { ...profile, id: RABADA, name: "K Rabada", unique_name: "K Rabada" } };
+      return undefined;
+    });
+    renderAt(`${BASE}&format=test`, "/compare", <ComparePage />);
+    await screen.findByRole("heading", { name: "V Kohli" });
+    expect(screen.queryByText("Updating the matchup…")).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("Format"), "odi");
+    await userEvent.click(screen.getByRole("button", { name: "Show matchup" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Updating the matchup…");
+    expect(screen.getByLabelText("Key figures").closest("[aria-busy]")).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("Updating the matchup…")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText("Key figures").closest("[aria-busy]")).toHaveAttribute(
+      "aria-busy",
+      "false",
+    );
+    expect(requests(calls, "/api/v1/matchups").at(-1)!.searchParams.get("format")).toBe("odi");
+  });
+
   it("offers single formats only and disables phases for Tests", async () => {
     matchupApi();
     renderAt("/compare?mode=matchup", "/compare", <ComparePage />);
