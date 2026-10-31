@@ -96,12 +96,11 @@ export default function HomePage() {
             <FormatChip format="t20i" />
             <FormatChip format="ipl" />
           </p>
-          <h1 className="mt-5 text-4xl leading-tight font-extrabold tracking-tight sm:text-5xl">
-            Every ball, every innings,{" "}
-            <span className="bg-gradient-to-r from-sun-200 to-sun-400 bg-clip-text text-transparent">
-              explained
+          <h1 className="mt-5 text-4xl leading-tight font-extrabold tracking-tight text-balance sm:text-5xl">
+            Cricket, across every{" "}
+            <span className="block bg-gradient-to-r from-sun-200 to-sun-400 bg-clip-text text-transparent">
+              match, player &amp; format.
             </span>
-            .
           </h1>
           <p className="mt-4 max-w-xl text-lg text-pitch-50">
             Player statistics, comparisons and scorecards for international Test, ODI and T20I
